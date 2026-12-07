@@ -7,7 +7,7 @@
 
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0c831f">
-<title>GoMandi — Mobile Admin</title>
+<title>GoMandii — Mobile Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -32,7 +32,7 @@
 .gmcc-product-pick img{width:38px;height:38px;object-fit:cover;border-radius:7px}
 </style>
 <style id="mf-lock-css">
-/* ===== GoMandi Admin Lock (CSS-only animation, GPU: transform/opacity only) ===== */
+/* ===== GoMandii Admin Lock (CSS-only animation, GPU: transform/opacity only) ===== */
 html.mf-locked,html.mf-locked body{overflow:hidden;height:100%}
 html.mf-locked body{background:#06100a}
 html.mf-locked body>*:not(#mfLock){visibility:hidden}
@@ -154,7 +154,7 @@ html.mf-locked body>*:not(#mfLock){visibility:hidden}
 @keyframes mflFpScan{from{opacity:1;transform:translate3d(0,26px,0)}to{opacity:1;transform:translate3d(0,76px,0)}}
 </style>
 <script id="gm-sec-helpers">
-/* GoMandi security helpers (added by security audit). Pure functions - no app state touched. */
+/* GoMandii security helpers (added by security audit). Pure functions - no app state touched. */
 (function(){"use strict";
 var W=window;
 /* HTML-escape (text + attribute contexts) */
@@ -223,7 +223,7 @@ W.__escUrl=function(v){var s=String(v==null?"":v).trim();if(/^(?:javascript|vbsc
 </div>
 </div>
 <script id="mf-lock-js">
-/* GoMandi Admin Lock — 4-digit PIN gate backed by Firebase Authentication.
+/* GoMandii Admin Lock — 4-digit PIN gate backed by Firebase Authentication.
    - PIN never stored/sent raw: it is stretched (SHA-256 x N) into a 64-char secret used as the
      password of ONE hidden Firebase Auth account. Firebase stores only its own salted hash.
    - Real protection = Firebase rules that require this account's UID (see firebase-rules-TEMPLATE.json).
@@ -364,7 +364,7 @@ async function doCreate(pin){
   try{
     var pw=derive(pin),res=await rest('signUp',pw);
     if(!res.ok)throw mapRest(res);
-    st.uid=res.uid;try{localStorage.setItem(CFG.lsReady,'1')}catch(e){}try{console.info('[GoMandi] Admin UID:',st.uid)}catch(e){}
+    st.uid=res.uid;try{localStorage.setItem(CFG.lsReady,'1')}catch(e){}try{console.info('[GoMandii] Admin UID:',st.uid)}catch(e){}
     await sdkSignIn(pw);
     setMsg('');afterPin(pw,pin);
   }catch(e){authErr(e,'create')}
@@ -494,7 +494,7 @@ function fpEnrolUI(){
 async function enrolStep(){
   if(fp.busy||locked())return;fp.busy=true;fpState('scan');
   try{
-    var n=fp.list.length+1,o={publicKey:{rp:{name:'GoMandi Admin',id:location.hostname},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'admin-finger-'+n,displayName:'GoMandi Admin — finger '+n},challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}};
+    var n=fp.list.length+1,o={publicKey:{rp:{name:'GoMandii Admin',id:location.hostname},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'admin-finger-'+n,displayName:'GoMandii Admin — finger '+n},challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}};
     var c=await navigator.credentials.create(o),r=c.response;if(!r.getPublicKey)throw new Error('nopk');
     fp.list.push({id:b64(c.rawId),pk:b64(r.getPublicKey()),alg:r.getPublicKeyAlgorithm()});fpState('');fpSteps[n-1].className='on';
     if(fp.list.length<2){fpSet('Register fingerprint','Fingerprint 2 of 2 — ab doosri ungli lagao');fpGo.textContent='Scan finger 2';fpSay('Finger 1 save ho gayi ✓')}
@@ -2337,7 +2337,7 @@ window.renderRatings=renderRatings;
 window.toggleRatingMark=async function(idv){const x=data('ratings')?.[idv]||{};await db.ref('ratings/'+key(idv)+'/adminMarked').set(x.adminMarked!==true);renderRatings()}
 
 function profileFields(){return [
- ['drawerTitle','Profile drawer title','Profile'],['yourOrders','Quick link: Your orders','Your orders'],['payments','Quick link: Payments','Payments'],['complaints','Quick link: Complaints','Complaints'],['appearance','Profile option: Appearance','Appearance'],['savedAddresses','Profile option: Saved Addresses','Saved Addresses'],['wishlist','Profile option: Wishlist','Wishlist'],['offersCoupons','Profile option: Offers & Coupons','Offers & Coupons'],['complaintIssue','Profile option: Raise Complaint / Issue','Raise Complaint / Issue'],['settings','Profile option: Settings','Settings'],['privacyPolicy','Profile option: Privacy Policy','Privacy Policy'],['aboutApp','Profile option: About App','About App'],['rateApp','Profile option: Rate App','Rate App'],['festivalManager','Profile option: Festival Home Manager','Festival Home Manager'],['logout','Profile option: Log out','Log out'],['addressPageTitle','Saved Addresses page title','Saved Addresses'],['addressAdd','Add address button','+ Add New Address'],['ratePageTitle','Rate page title','Rate Our App'],['rateHeading','Rate page heading','How would you rate GoMandi?'],['rateDesc','Rate page description','Your feedback helps us improve your daily quick commerce experience.'],['ratePlaceholder','Rate review placeholder','Write your review here...'],['rateSubmit','Rate submit button','Submit Rating'],['settingsPageTitle','Settings page title','App Settings'],['pushTitle','Push notification title','Push Notifications'],['pushDesc','Push notification description','Receive order updates & instant alerts'],['gpsTitle','GPS title','High Accuracy GPS'],['gpsDesc','GPS description','Detect exact delivery door location'],['language','Language label','Language / भाषा'],['cacheTitle','Cache title','Cache & Local Data'],['cacheClear','Cache clear label','CLEAR'],['complaintPageTitle','Complaint page title','Raise a Complaint / Support'],['complaintHeading','Complaint heading','What went wrong?'],['complaintDesc','Complaint description','Type your issue or attach photos for item damage, delivery delay, etc.'],['complaintPlaceholder','Complaint placeholder','Describe your issue in detail here...'],['complaintUpload','Complaint upload label','Tap to upload proof image/photo'],['complaintSubmit','Complaint submit button','Submit Complaint'],['aboutPageTitle','About page title','About App'],['aboutName','About app name','GoMandi Quick Commerce'],['aboutDesc','About app description','Deliver groceries and essentials in 10-15 minutes seamlessly. Control all content dynamically via Admin Panel.'],['privacyPageTitle','Privacy page title','Privacy Policy'],['privacyHeading','Privacy heading','Privacy Policy'],['privacyText','Privacy text','Your data and addresses are secure with us and completely ready for integration with your personal admin panel.'],['profileFooterName','Profile footer brand','GoMandi']
+ ['drawerTitle','Profile drawer title','Profile'],['yourOrders','Quick link: Your orders','Your orders'],['payments','Quick link: Payments','Payments'],['complaints','Quick link: Complaints','Complaints'],['appearance','Profile option: Appearance','Appearance'],['savedAddresses','Profile option: Saved Addresses','Saved Addresses'],['wishlist','Profile option: Wishlist','Wishlist'],['offersCoupons','Profile option: Offers & Coupons','Offers & Coupons'],['complaintIssue','Profile option: Raise Complaint / Issue','Raise Complaint / Issue'],['settings','Profile option: Settings','Settings'],['privacyPolicy','Profile option: Privacy Policy','Privacy Policy'],['aboutApp','Profile option: About App','About App'],['rateApp','Profile option: Rate App','Rate App'],['festivalManager','Profile option: Festival Home Manager','Festival Home Manager'],['logout','Profile option: Log out','Log out'],['addressPageTitle','Saved Addresses page title','Saved Addresses'],['addressAdd','Add address button','+ Add New Address'],['ratePageTitle','Rate page title','Rate Our App'],['rateHeading','Rate page heading','How would you rate GoMandii?'],['rateDesc','Rate page description','Your feedback helps us improve your daily quick commerce experience.'],['ratePlaceholder','Rate review placeholder','Write your review here...'],['rateSubmit','Rate submit button','Submit Rating'],['settingsPageTitle','Settings page title','App Settings'],['pushTitle','Push notification title','Push Notifications'],['pushDesc','Push notification description','Receive order updates & instant alerts'],['gpsTitle','GPS title','High Accuracy GPS'],['gpsDesc','GPS description','Detect exact delivery door location'],['language','Language label','Language / भाषा'],['cacheTitle','Cache title','Cache & Local Data'],['cacheClear','Cache clear label','CLEAR'],['complaintPageTitle','Complaint page title','Raise a Complaint / Support'],['complaintHeading','Complaint heading','What went wrong?'],['complaintDesc','Complaint description','Type your issue or attach photos for item damage, delivery delay, etc.'],['complaintPlaceholder','Complaint placeholder','Describe your issue in detail here...'],['complaintUpload','Complaint upload label','Tap to upload proof image/photo'],['complaintSubmit','Complaint submit button','Submit Complaint'],['aboutPageTitle','About page title','About App'],['aboutName','About app name','GoMandii Quick Commerce'],['aboutDesc','About app description','Deliver groceries and essentials in 10-15 minutes seamlessly. Control all content dynamically via Admin Panel.'],['privacyPageTitle','Privacy page title','Privacy Policy'],['privacyHeading','Privacy heading','Privacy Policy'],['privacyText','Privacy text','Your data and addresses are secure with us and completely ready for integration with your personal admin panel.'],['profileFooterName','Profile footer brand','GoMandii']
 ]}
 function getTextState(){return data('app_content')?.profile||{}}
 function applyTextStateToIndex(){/* customer index listens itself; admin only displays current values */}
@@ -2439,7 +2439,7 @@ function appRatingRecords(){
 }
 function allRatingRecords(){return appRatingRecords().concat(orderRatingRecords()).sort((a,b)=>Number(b.ratedAt||0)-Number(a.ratedAt||0));}
 function ratingStars(n){n=Math.max(0,Math.min(5,Number(n)||0));return '★'.repeat(n)+'☆'.repeat(5-n)}
-function ratingTarget(r){if(r.kind==='app')return '<b>Rated on:</b> GoMandi App (App Rating)';const its=r.items||[];return '<b>Rated order:</b> '+e(r.order?.orderId||r.fbKey)+'<br><b>Products:</b> '+e(its.map(itemName).join(', ')||'Product details not available');}
+function ratingTarget(r){if(r.kind==='app')return '<b>Rated on:</b> GoMandii App (App Rating)';const its=r.items||[];return '<b>Rated order:</b> '+e(r.order?.orderId||r.fbKey)+'<br><b>Products:</b> '+e(its.map(itemName).join(', ')||'Product details not available');}
 window.renderRatings=function(){
  const a=allRatingRecords();
  document.getElementById('view').innerHTML='<div class="section"><div class="section-head"><div><h3>⭐ App & Product Ratings</h3><p>Live ratings from Firebase. App ratings और order/product ratings दोनों यहाँ अलग पहचान के साथ दिखते हैं.</p></div><span class="chip">'+a.length+'</span></div>'+
@@ -2566,7 +2566,7 @@ function ratingRecords(){
  return out.sort((a,b)=>Number(b.ratedAt||0)-Number(a.ratedAt||0));
 }
 function stars(n){n=Math.max(0,Math.min(5,Number(n)||0));return '★'.repeat(n)+'☆'.repeat(5-n)}
-window.renderRatings=function(){const a=ratingRecords();document.getElementById('view').innerHTML='<div class="section"><div class="section-head"><div><h3>⭐ App & Product Ratings</h3><p>Live Firebase ratings — Google email, customer address identity और rating target अलग-अलग दिखते हैं.</p></div><span class="chip">'+a.length+'</span></div>'+a.map(x=>'<div class="mf-rating-card '+(x.adminMarked?'mf-marked':'')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="mf-v11-rating-email">'+E(x.email||'Email not saved')+'</div><span class="mf-rating-stars">'+stars(x.rating)+'</span></div><div class="mf-v11-rating-source"><b>Rated on:</b> '+(x.kind==='app'?'GoMandi App (App Rating)':'Order '+E(x.order?.orderId||x.fbKey)+' — Product / Order Rating')+(x.kind==='order'&&x.items?.length?'<br><b>Products:</b> '+E(x.items.map(itemName).join(', ')):'')+'</div><div class="mf-v11-rating-grid"><div><label>Name</label><div>'+E(x.name||'—')+'</div></div><div><label>Mobile</label><div>'+E(x.phone||'—')+'</div></div><div><label>Email</label><div>'+E(x.email||'—')+'</div></div><div><label>Address</label><div>'+E(x.address||'—')+'</div></div><div><label>City / Area</label><div>'+E([x.city,x.area].filter(Boolean).join(' • ')||'—')+'</div></div><div><label>Rated At</label><div>'+E(x.ratedAt?new Date(x.ratedAt).toLocaleString('en-IN'):'—')+'</div></div></div><div class="review">'+E(x.review||'No written review')+'</div>'+(x.kind==='order'&&x.items?.length?fullItems(x.items):'')+'<div class="actions" style="margin-top:8px"><button type="button" class="btn small" onclick="toggleRatingV11(\''+__ej(x.id)+'\')">'+(x.adminMarked?'Unmark':'✓ Mark')+'</button><button type="button" class="btn red small" onclick="deleteRatingV11(\''+__ej(x.id)+'\')">Delete Rating History</button></div></div>').join('')||'<div class="empty">No ratings yet.</div>'+'</div>'};
+window.renderRatings=function(){const a=ratingRecords();document.getElementById('view').innerHTML='<div class="section"><div class="section-head"><div><h3>⭐ App & Product Ratings</h3><p>Live Firebase ratings — Google email, customer address identity और rating target अलग-अलग दिखते हैं.</p></div><span class="chip">'+a.length+'</span></div>'+a.map(x=>'<div class="mf-rating-card '+(x.adminMarked?'mf-marked':'')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="mf-v11-rating-email">'+E(x.email||'Email not saved')+'</div><span class="mf-rating-stars">'+stars(x.rating)+'</span></div><div class="mf-v11-rating-source"><b>Rated on:</b> '+(x.kind==='app'?'GoMandii App (App Rating)':'Order '+E(x.order?.orderId||x.fbKey)+' — Product / Order Rating')+(x.kind==='order'&&x.items?.length?'<br><b>Products:</b> '+E(x.items.map(itemName).join(', ')):'')+'</div><div class="mf-v11-rating-grid"><div><label>Name</label><div>'+E(x.name||'—')+'</div></div><div><label>Mobile</label><div>'+E(x.phone||'—')+'</div></div><div><label>Email</label><div>'+E(x.email||'—')+'</div></div><div><label>Address</label><div>'+E(x.address||'—')+'</div></div><div><label>City / Area</label><div>'+E([x.city,x.area].filter(Boolean).join(' • ')||'—')+'</div></div><div><label>Rated At</label><div>'+E(x.ratedAt?new Date(x.ratedAt).toLocaleString('en-IN'):'—')+'</div></div></div><div class="review">'+E(x.review||'No written review')+'</div>'+(x.kind==='order'&&x.items?.length?fullItems(x.items):'')+'<div class="actions" style="margin-top:8px"><button type="button" class="btn small" onclick="toggleRatingV11(\''+__ej(x.id)+'\')">'+(x.adminMarked?'Unmark':'✓ Mark')+'</button><button type="button" class="btn red small" onclick="deleteRatingV11(\''+__ej(x.id)+'\')">Delete Rating History</button></div></div>').join('')||'<div class="empty">No ratings yet.</div>'+'</div>'};
 window.toggleRatingV11=async function(id){const x=ratingRecords().find(z=>z.id===id);if(!x)return;try{if(x.kind==='app')await db.ref('ratings/'+KEY(x.fbKey)+'/adminMarked').set(!x.adminMarked);else await db.ref('orders/'+KEY(x.fbKey)+'/rating/adminMarked').set(!x.adminMarked);renderRatings()}catch(err){notify('Rating update failed','error')}};
 window.deleteRatingV11=async function(id){const x=ratingRecords().find(z=>z.id===id);if(!x||!confirm('Delete this rating history permanently?'))return;try{if(x.kind==='app')await db.ref('ratings/'+KEY(x.fbKey)).remove();else{await db.ref('orders/'+KEY(x.fbKey)+'/rating').remove();try{await db.ref('admin/orders/'+KEY(x.fbKey)+'/rating').remove()}catch(e){}}notify('Rating history deleted','success');renderRatings()}catch(err){console.error(err);notify('Rating delete failed','error')}};
 
@@ -3423,7 +3423,7 @@ function imgBlock(key,label,hint){return '<div class="field"><label>'+label+'</l
 function paintImg(key){var p=$('mfi_prev_'+key);if(!p)return;var v=MF[key];if(v){p.src=v;p.style.visibility='visible'}else{p.removeAttribute('src');p.style.visibility='hidden'}if(key==='splash')paintSplash()}
 window.mfImgUp=async function(key,input){var f=input.files&&input.files[0];input.value='';if(!f)return;if(!/^image\//i.test(f.type))return notify('Sirf image chuno','error');try{MF[key]=await comp(f,320,.82);paintImg(key);notify('Image ready — niche Save dabao','success')}catch(e){notify('Image read nahi hui','error')}};
 window.mfImgRm=function(key){MF[key]='';paintImg(key)};
-function paintSplash(){var p=$('mfs_prev');if(!p)return;var bg=g('mfs_bg_hex')||'#FEC506',fg=g('mfs_fg_hex');if(!fg){var m=/^#([0-9a-f]{6})$/i.exec(bg);var L=m?(0.299*parseInt(m[1].substr(0,2),16)+0.587*parseInt(m[1].substr(2,2),16)+0.114*parseInt(m[1].substr(4,2),16))/255:1;fg=L<.55?'#ffffff':'#1a1a1a'}if(!/^#[0-9a-f]{3,8}$/i.test(fg))fg='#1a1a1a';p.style.background=bg;var nm=g('mfs_name');var show=$('mfs_show')?$('mfs_show').checked:true;p.innerHTML=(MF.splash?'<img src="'+esc(MF.splash)+'" alt="">':'<div style="font-size:12px;font-weight:700;color:'+fg+'">(default logo)</div>')+(show?'<div style="color:'+fg+'">'+esc(nm||'GoMandi')+'</div>':'')}
+function paintSplash(){var p=$('mfs_prev');if(!p)return;var bg=g('mfs_bg_hex')||'#FEC506',fg=g('mfs_fg_hex');if(!fg){var m=/^#([0-9a-f]{6})$/i.exec(bg);var L=m?(0.299*parseInt(m[1].substr(0,2),16)+0.587*parseInt(m[1].substr(2,2),16)+0.114*parseInt(m[1].substr(4,2),16))/255:1;fg=L<.55?'#ffffff':'#1a1a1a'}if(!/^#[0-9a-f]{3,8}$/i.test(fg))fg='#1a1a1a';p.style.background=bg;var nm=g('mfs_name');var show=$('mfs_show')?$('mfs_show').checked:true;p.innerHTML=(MF.splash?'<img src="'+esc(MF.splash)+'" alt="">':'<div style="font-size:12px;font-weight:700;color:'+fg+'">(default logo)</div>')+(show?'<div style="color:'+fg+'">'+esc(nm||'GoMandii')+'</div>':'')}
 window.mfColSync=function(which,from){var c=$('mfs_'+which),h=$('mfs_'+which+'_hex');if(from==='picker'){h.value=c.value}else{if(/^#[0-9a-f]{6}$/i.test(h.value.trim()))c.value=h.value.trim()}paintSplash()};
 window.mfColReset=function(which){$('mfs_'+which+'_hex').value='';if(which==='bg')$('mfs_bg').value='#FEC506';else $('mfs_fg').value='#1a1a1a';paintSplash()};
 function chkColor(v){v=(v||'').trim();return v===''?null:(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)?v:false)}
@@ -3432,7 +3432,7 @@ window.mfSplashSave=async function(){try{var bg=chkColor(g('mfs_bg_hex')),fg=chk
 window.mfBannerRemove=async function(){if(!confirm('loginBannerImage hata dein? Login screen par ye image use nahi hoti.'))return;try{await db.ref('app_settings/loginBannerImage').remove();notify('Banner data hata diya','success')}catch(e){notify('Remove nahi hua','error')}};
 function tx(id,lab,val,ph){return '<div class="field"><label>'+lab+'</label><input id="'+id+'" value="'+esc(val==null?'':val)+'" placeholder="'+esc(ph||'')+'"></div>'}
 function loginHtml(s){var bn=typeof s.loginBannerImage==='string'?s.loginBannerImage:'',bkb=Math.round(bn.length/1024);return '<div class="section-head"><div><h3>Login Page Settings</h3><p>Google login screen ke text, logo aur Terms/Privacy pages. Khali chhodo = app ka default text.</p></div><span class="chip">GOOGLE</span></div>'+tx('mfl_title','Heading (loginTitle)',s.loginTitle,"India's fastest grocery delivery app")+tx('mfl_sub','Subheading (loginSubtitle)',s.loginSubtitle,'Login or sign up')+tx('mfl_btn','Google button text (loginContinueText)',s.loginContinueText,'Continue with Google')+imgBlock('logo','Login logo (loginLogoImage)','Beech wala square logo. Chhoti image (square) best rehti hai.')+tx('mfl_prefix','Terms line ka shuru (termsPrefix)',s.termsPrefix,'By continuing, you agree to our')+tx('mfl_terms','Terms link text (termsText)',s.termsText,'Terms of Service')+tx('mfl_privacy','Privacy link text (privacyText)',s.privacyText,'Privacy Policy')+'<div class="field"><label>Terms page ka content (termsContent)</label><textarea id="mfl_termsPage" style="min-height:120px" placeholder="Khali = default Terms text. Nayi line / khali line se paragraph bante hain.">'+esc(s.termsContent||'')+'</textarea></div><div class="field"><label>Privacy page ka content (privacyContent)</label><textarea id="mfl_privacyPage" style="min-height:120px" placeholder="Khali = default Privacy text.">'+esc(s.privacyContent||'')+'</textarea></div>'+(bn?'<div class="mfc-note">⚠ <b>loginBannerImage</b> (~'+bkb+' KB) login screen par dikhta hi nahi, bas har user ke startup par download hota hai. <button type="button" class="btn amber" style="margin-left:6px" onclick="mfBannerRemove()">Hata do</button></div>':'')+'<button class="btn green full" onclick="mfLoginSave()">Save Login Settings</button>'}
-function splashHtml(s){var bg=/^#[0-9a-f]{6}$/i.test(s.splashBgColor||'')?s.splashBgColor:'#FEC506',fg=/^#[0-9a-f]{6}$/i.test(s.splashTextColor||'')?s.splashTextColor:'#1a1a1a';return '<div class="section-head"><div><h3>Splash Screen</h3><p>App kholte hi dikhne wali screen — logo, naam aur background.</p></div></div><div class="mfs-prev" id="mfs_prev"></div>'+imgBlock('splash','Splash logo (splashLogoImage)','Square logo. App ke 2nd launch se pehle hi turant dikhta hai (phone mein save ho jata hai).')+tx('mfs_name','Brand name (splashBrandName)',s.splashBrandName,'GoMandi')+'<div class="toggle"><span>Brand name dikhao</span><input id="mfs_show" type="checkbox" '+(s.splashShowBrand===false?'':'checked')+' onchange="mfColSync(\'bg\',\'hex\')"></div><div class="field"><label>Background color (splashBgColor)</label><div class="mfs-col"><input type="color" id="mfs_bg" value="'+bg+'" oninput="mfColSync(\'bg\',\'picker\')"><input id="mfs_bg_hex" value="'+esc(s.splashBgColor||'')+'" placeholder="#FEC506 (default)" oninput="mfColSync(\'bg\',\'hex\')"><button type="button" class="btn" onclick="mfColReset(\'bg\')">Default</button></div></div><div class="field"><label>Text color (splashTextColor)</label><div class="mfs-col"><input type="color" id="mfs_fg" value="'+fg+'" oninput="mfColSync(\'fg\',\'picker\')"><input id="mfs_fg_hex" value="'+esc(s.splashTextColor||'')+'" placeholder="Khali = background ke hisaab se auto" oninput="mfColSync(\'fg\',\'hex\')"><button type="button" class="btn" onclick="mfColReset(\'fg\')">Auto</button></div></div><button class="btn green full" onclick="mfSplashSave()">Save Splash Settings</button>'}
+function splashHtml(s){var bg=/^#[0-9a-f]{6}$/i.test(s.splashBgColor||'')?s.splashBgColor:'#FEC506',fg=/^#[0-9a-f]{6}$/i.test(s.splashTextColor||'')?s.splashTextColor:'#1a1a1a';return '<div class="section-head"><div><h3>Splash Screen</h3><p>App kholte hi dikhne wali screen — logo, naam aur background.</p></div></div><div class="mfs-prev" id="mfs_prev"></div>'+imgBlock('splash','Splash logo (splashLogoImage)','Square logo. App ke 2nd launch se pehle hi turant dikhta hai (phone mein save ho jata hai).')+tx('mfs_name','Brand name (splashBrandName)',s.splashBrandName,'GoMandii')+'<div class="toggle"><span>Brand name dikhao</span><input id="mfs_show" type="checkbox" '+(s.splashShowBrand===false?'':'checked')+' onchange="mfColSync(\'bg\',\'hex\')"></div><div class="field"><label>Background color (splashBgColor)</label><div class="mfs-col"><input type="color" id="mfs_bg" value="'+bg+'" oninput="mfColSync(\'bg\',\'picker\')"><input id="mfs_bg_hex" value="'+esc(s.splashBgColor||'')+'" placeholder="#FEC506 (default)" oninput="mfColSync(\'bg\',\'hex\')"><button type="button" class="btn" onclick="mfColReset(\'bg\')">Default</button></div></div><div class="field"><label>Text color (splashTextColor)</label><div class="mfs-col"><input type="color" id="mfs_fg" value="'+fg+'" oninput="mfColSync(\'fg\',\'picker\')"><input id="mfs_fg_hex" value="'+esc(s.splashTextColor||'')+'" placeholder="Khali = background ke hisaab se auto" oninput="mfColSync(\'fg\',\'hex\')"><button type="button" class="btn" onclick="mfColReset(\'fg\')">Auto</button></div></div><button class="btn green full" onclick="mfSplashSave()">Save Splash Settings</button>'}
 window.renderSettings=function(){prev.apply(this,arguments);try{css();var view=$('view');if(!view)return;var s=((typeof data==='function'?data('app_settings'):null)||{});var secs=Array.prototype.slice.call(view.querySelectorAll('.section'));var login=null,fl=null;secs.forEach(function(sec){var h=sec.querySelector('h3');var t=h?h.textContent.trim():'';if(t==='Google Login Settings'||t==='Login Settings')login=login||sec;if(t==='Login Floating Products')fl=fl||sec});if(!login||!fl)return;MF.logo=typeof s.loginLogoImage==='string'?s.loginLogoImage:'';MF.splash=typeof s.splashLogoImage==='string'?s.splashLogoImage:'';loadFP();var a=document.createElement('div');a.className='section';a.innerHTML=loginHtml(s);var b=document.createElement('div');b.className='section';b.innerHTML=splashHtml(s);var c=document.createElement('div');c.className='section';c.id='mfFpBox';c.innerHTML=fpHtml();login.parentNode.insertBefore(a,login);login.parentNode.insertBefore(b,login);login.parentNode.insertBefore(c,login);login.remove();fl.remove();paintImg('logo');paintImg('splash');var nm=$('mfs_name');if(nm)nm.addEventListener('input',paintSplash)}catch(e){console.warn('login/splash admin patch',e)}};
 })();
 </script>
@@ -3449,9 +3449,9 @@ var DEF={
   '**Refund:** Online payments are refunded to the original payment method within 5\u20137 working days depending on your bank/payment provider. COD refunds will be issued via bank transfer or wallet/store credit.\n\n'+
   '**Failed Payments:** If money is deducted but no order is created, it will be refunded automatically by Cashfree/bank or after manual verification.'},
  contact:{label:'Contact Us',title:'Contact Us',body:
-  '**GoMandi \u2014 Kolkata, West Bengal, India.**\n\n'+
+  '**GoMandii \u2014 Kolkata, West Bengal, India.**\n\n'+
   'Email: gomandi907@gmail.com / support@gomandi.store\nPhone: +91 8282832737 (Working Hours: 8:00 AM - 10:00 PM)\n\n'+
-  'Grievance Officer: GoMandi Support Team (gomandi907@gmail.com).'}
+  'Grievance Officer: GoMandii Support Team (gomandi907@gmail.com).'}
 };
 function $(id){return document.getElementById(id)}
 function val(id){return(($(id)||{}).value||'').replace(/\r/g,'').trim()}
@@ -3520,7 +3520,7 @@ try{new MutationObserver(check).observe(V,{childList:true})}catch(e){}
 setInterval(check,250);check()})();</script>
 <script type="text/plain" data-mf-gated id="gomandi-search-ai-admin">
 (function(){'use strict';
-/* GoMandi admin: "Search AI" screen (last item of the ☰ menu). Additive only.
+/* GoMandii admin: "Search AI" screen (last item of the ☰ menu). Additive only.
    Firebase: ai_search/public {enabled,synonyms,model,endpoint} | ai_search/secret {k1,k2,k3:{gmail,key}} | ai_search/misses {q,n,t} */
 if(window.__gmSearchAiAdmin)return;window.__gmSearchAiAdmin=true;
 var ST={pub:{},sec:{},miss:{},stat:null};
@@ -3602,7 +3602,7 @@ if(typeof prevRender==='function')window.render=function(){if(onTab()){try{rende
 </script>
 <script type="text/plain" data-mf-gated id="gomandi-similar-ai-admin">
 (function(){'use strict';
-/* GoMandi admin: "Similar AI" screen (just below Search AI). Additive only; Search AI untouched.
+/* GoMandii admin: "Similar AI" screen (just below Search AI). Additive only; Search AI untouched.
    Firebase: ai_reco/public {enabled} | ai_reco/secret {k1,k2,k3:{gmail,key}} | ai_reco/stats */
 if(window.__gmSimilarAiAdmin)return;window.__gmSimilarAiAdmin=true;
 var ST={pub:{},sec:{},stat:null};
@@ -3723,7 +3723,7 @@ if(typeof prevRender==='function')window.render=function(){if(onTab()){try{windo
 </script>
 
 <script type="text/plain" data-mf-gated id="gomandi-write-guard">
-/* GoMandi admin: Write Guard (additive). Shows the REAL Firebase error when a save fails and unlocks the sheet buttons.
+/* GoMandii admin: Write Guard (additive). Shows the REAL Firebase error when a save fails and unlocks the sheet buttons.
    Before this, a rejected write (e.g. PERMISSION_DENIED) was silent and left every Save button disabled forever. */
 (function(){'use strict';
 if(window.__gmWriteGuard)return;window.__gmWriteGuard=1;
@@ -3763,7 +3763,7 @@ window.addEventListener('unhandledrejection',function(ev){
 </script>
 
 <script type="text/plain" data-mf-gated id="gomandi-catalog-visibility-fix">
-/* GoMandi admin: Catalog visibility fix (additive).
+/* GoMandii admin: Catalog visibility fix (additive).
    1) A NEW category saved from the Catalog page is now added to the group you are viewing, so it shows up immediately.
    2) "New Home Category Group" headlines now appear as tabs on the Catalog page (and in Homepage Builder) where you can
       add categories, reorder, edit the headline, hide or delete them. Previously they were only visible inside a popup. */
@@ -3828,7 +3828,7 @@ if(typeof _rc==='function')window.renderContent=function(){_rc.apply(this,argume
 </script>
 
 <script type="text/plain" data-mf-gated id="gomandi-order-control">
-/* GoMandi admin: Homepage Order + drag & drop ordering (additive).
+/* GoMandii admin: Homepage Order + drag & drop ordering (additive).
    - "Homepage Order" tab: drag every homepage headline/section up or down  -> Firebase homepage_layout/order
    - drag categories inside a group                                         -> existing categoryGroups / extraCategoryGroups
    - drag subcategories inside a category                                   -> existing category_subs
@@ -4027,7 +4027,7 @@ if(typeof prevRender==='function')window.render=function(){if(S.tab==='homeorder
 
 </script>
 <script type="text/plain" data-mf-gated id="mf-admin-store-cards">
-/* GoMandi admin: Store Cards (Spotlight) — additive.
+/* GoMandii admin: Store Cards (Spotlight) — additive.
    Creates home sections like "Stores in spotlight" / "Picks for your lifestyle" with pastel store cards.
    Data: app_settings/homepage/storeSections  [{id,title,enabled,cards:[{id,name,title,image,bg,hero,enabled,categories[],productIds[]}]}]
    Section position on the home page is controlled from the existing "Homepage Order (drag)" tab. */
@@ -4506,7 +4506,7 @@ function silentWav(){var n=8000,b=new Uint8Array(44+n),dv=new DataView(b.buffer)
 function keepAlive(){
   if(!AL.on)return;
   try{if(!AL.audio){AL.audio=new Audio(silentWav());AL.audio.loop=true;AL.audio.volume=.02}AL.audio.play().catch(function(){});
-    if('mediaSession' in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:'GoMandi order alerts ON',artist:'Admin'})}catch(e){}
+    if('mediaSession' in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:'GoMandii order alerts ON',artist:'Admin'})}catch(e){}
   try{if(navigator.wakeLock&&!AL.wl&&document.visibilityState==='visible')navigator.wakeLock.request('screen').then(function(l){AL.wl=l;l.addEventListener('release',function(){AL.wl=null})}).catch(function(){})}catch(e){}
 }
 function unlocked(){return !!(AL.ctx&&AL.ctx.state==='running')}
@@ -4637,7 +4637,7 @@ window.mfAlarmPerm=function(){try{Notification.requestPermission().then(function
 })();
 </script>
 <style id="mf-gm-theme">
-/* ===== GoMandi Admin — clean white (picker-app style) theme. Visual override only. ===== */
+/* ===== GoMandii Admin — clean white (picker-app style) theme. Visual override only. ===== */
 :root{--g:#0c831f;--g2:#0c831f;--bg:#f4f5f7;--card:#fff;--text:#1c1c1c;--muted:#7a7f87;--line:#e9eaec;--shadow:none;--r:10px;--gmlogo:url(data:image/png;base64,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)}
 html,body{background:#f4f5f7}
 body *{box-shadow:none}
@@ -4871,9 +4871,9 @@ function row(id,label,val,ph,test){return '<div class="field"><label>'+label+'</
  '<button type="button" class="btn amber" style="flex:none" onclick="gmVC.test(\''+id+'\',\''+test+'\')">Test</button></div><div id="'+id+'_r" style="font-size:12px;margin-top:3px"></div></div>'}
 window.renderVoiceCtl=function(){
   var c=cur(),g=arr(c.gemini),q=arr(c.groq),on=ON===null?(c.enabled!==false):ON;
-  $('view').innerHTML='<div id="gmVCwrap"><div class="hero"><h2>Voice Control</h2><p>Customer app ka voice assistant yahin se chalta hai. Keys yahan dalo, Save dabao, bas. App mein "Hey GoMandi" bolkar use hota hai.</p></div>'+
+  $('view').innerHTML='<div id="gmVCwrap"><div class="hero"><h2>Voice Control</h2><p>Customer app ka voice assistant yahin se chalta hai. Keys yahan dalo, Save dabao, bas. App mein "Hey GoMandii" bolkar use hota hai.</p></div>'+
   '<div class="section"><div class="section-head"><div><h3>Voice assistant</h3><p>OFF karoge to customer app mein mic hi nahi chalega.</p></div><span class="chip">'+(on?'ON':'OFF')+'</span></div><button class="btn '+(on?'red':'green')+' full" onclick="gmVC.tgl()">'+(on?'Voice band karo (OFF)':'Voice chalu karo (ON)')+'</button></div>'+
-  '<div class="section"><h3>👂 Awaaz sunne ka tareeka</h3><p style="margin:0 0 8px;color:#6b7280;font-size:13px">Gemini Live sabse tez hai (awaaz se awaaz). Phone engine free aur turant sunta hai. Whisper Groq se sunta hai. Jo chuno wahi pehle chalega; wo na chale to dusra khud backup ban jaata hai.</p><div class="field"><select id="vcEngine"><option value="live"'+(c.engine==='live'?' selected':'')+'>Gemini Live (seedhi baatcheet, sabse tez) - Naya</option><option value="phone"'+((c.engine||'phone')!=='whisper'&&c.engine!=='live'?' selected':'')+'>Phone engine (instant sunna)</option><option value="whisper"'+(c.engine==='whisper'?' selected':'')+'>Groq Whisper</option></select></div><div class="field"><label>Gemini Live model (khali chhodo = automatic)</label><input id="vcLive" placeholder="gemini-3.8-live" value="'+E(c.liveModel||'')+'"></div><p style="margin:6px 0 0;color:#6b7280;font-size:12.5px">Gemini Live: \u201cHey GoMandi\u201d bolte hi Gemini se seedhi awaaz mein baat hoti hai (jaise LIA AI app). Chal na paye to apne aap Phone engine par aa jaata hai.</p></div>'+
+  '<div class="section"><h3>👂 Awaaz sunne ka tareeka</h3><p style="margin:0 0 8px;color:#6b7280;font-size:13px">Gemini Live sabse tez hai (awaaz se awaaz). Phone engine free aur turant sunta hai. Whisper Groq se sunta hai. Jo chuno wahi pehle chalega; wo na chale to dusra khud backup ban jaata hai.</p><div class="field"><select id="vcEngine"><option value="live"'+(c.engine==='live'?' selected':'')+'>Gemini Live (seedhi baatcheet, sabse tez) - Naya</option><option value="phone"'+((c.engine||'phone')!=='whisper'&&c.engine!=='live'?' selected':'')+'>Phone engine (instant sunna)</option><option value="whisper"'+(c.engine==='whisper'?' selected':'')+'>Groq Whisper</option></select></div><div class="field"><label>Gemini Live model (khali chhodo = automatic)</label><input id="vcLive" placeholder="gemini-3.8-live" value="'+E(c.liveModel||'')+'"></div><p style="margin:6px 0 0;color:#6b7280;font-size:12.5px">Gemini Live: \u201cHey GoMandii\u201d bolte hi Gemini se seedhi awaaz mein baat hoti hai (jaise LIA AI app). Chal na paye to apne aap Phone engine par aa jaata hai.</p></div>'+
   '<div class="section"><h3>🧠 Gemini keys (dimag: samajhna + jawab)</h3><p style="margin:0 0 8px;color:#6b7280;font-size:13px">Kam se kam 1 zaruri, 2 tak dal sakte ho. Ek ki limit khatam ho to dusri chalu ho jaati hai. Free key: aistudio.google.com/apikey</p>'+
   row('vcG1','Gemini key 1',g[0],'AIza...','gemini')+row('vcG2','Gemini key 2 (optional)',g[1],'AIza...','gemini')+
   '<div class="field"><label>Gemini model (khali chhodo = automatic)</label><input id="vcModel" placeholder="gemini-3.5-flash-lite" value="'+E(c.model||'')+'"></div></div>'+
@@ -5086,6 +5086,1434 @@ window.gmRcSave=async function(){
 var _form=form;form=function(){if(ED&&ED.img&&!ED._im){var im=new Image();im.crossOrigin='anonymous';im.onload=function(){ED._im=im;draw()};im.src=ED.img}_form()};
 var prev=window.render;window.render=function(){if(S.tab==='recipes'){return ED?form():list()}return prev.apply(this,arguments)};
 try{var nb=document.querySelector('#navsheet .navbox');if(nb&&!nb.querySelector('[data-gmx=recipes]')){var b=document.createElement('button');b.className='navbtn';b.setAttribute('data-gmx','recipes');b.setAttribute('onclick',"gmRcGo();closeNav()");b.textContent='🍳 Recipes';nb.appendChild(b)}}catch(e){}
+})();
+</script>
+<script type="text/plain" data-mf-gated id="gm_adm_wallet">
+(function(){
+var TT={gmcards:'GoMandii Cards (Card aur Users)',gmscan:'Card Scan',gmqr:'QR Sheet banao',gmwallet:'Wallet Ledger'};
+try{Object.assign(tabs,TT)}catch(e){}
+(function(){var M={},C={};function req(n){n=n.replace('./','');if(C[n])return C[n].exports;var m=C[n]={exports:{}};M[n](m,m.exports,req);return m.exports}
+M['QR8bitByte']=function(module,exports,require){var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+};
+M['QRBitBuffer']=function(module,exports,require){function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+};
+M['QRErrorCorrectLevel']=function(module,exports,require){module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+};
+M['QRMaskPattern']=function(module,exports,require){module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+};
+M['QRMath']=function(module,exports,require){var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+};
+M['QRMode']=function(module,exports,require){module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+};
+M['QRPolynomial']=function(module,exports,require){var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+};
+M['QRRSBlock']=function(module,exports,require){var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+};
+M['QRUtil']=function(module,exports,require){var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+module.exports = QRUtil;
+
+};
+M['index']=function(module,exports,require){//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+};
+var Q=req('index');var L=req('QRErrorCorrectLevel');window.gmQRMatrix=function(text,ver){var q=new Q(ver||2,L.Q);q.addData(text);q.make();var n=q.getModuleCount(),m=[];for(var r=0;r<n;r++){m[r]=[];for(var c=0;c<n;c++)m[r][c]=q.isDark(r,c)}return m};
+window.gmQRSvg=function(text,px){var m=window.gmQRMatrix(text),n=m.length,q=2,t=n+q*2,p='';for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(m[r][c])p+='M'+(c+q)+' '+(r+q)+'h1v1h-1z';return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+t+' '+t+'" width="'+(px||120)+'" height="'+(px||120)+'" shape-rendering="crispEdges"><rect width="'+t+'" height="'+t+'" fill="#fff"/><path d="'+p+'" fill="#000"/></svg>'};
+})();
+function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function N(m,t){try{notify(m,t||'success')}catch(e){alert(m)}}
+function rs(n){n=Math.round((Number(n)||0)*100)/100;return '₹'+(n%1?n.toFixed(2):n)}
+function V(id){var e=document.getElementById(id);return e?String(e.value||'').trim():''}
+function view(h){document.getElementById('view').innerHTML=h}
+function sha(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(h){return Array.prototype.map.call(new Uint8Array(h),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
+function users(){var u=data('users')||{},c=data('client_data')||{};return Object.keys(u).map(function(k){var x=u[k]||{},p=(c[k]&&c[k].profile)||{};return{id:k,name:x.name||p.name||'',phone:x.phone||k,email:x.email||p.email||'',card:x.cardNumber||'',acc:x.accountNo||''}})}
+function withReq(u){var r=(REQ||{})[u.id];if(r&&r.status==='pending'){u.name=r.name||u.name;u.phone=r.phone||u.phone;u.email=r.email||u.email;u.dob=r.dob||'';u.pinHash=r.pinHash||'';if(r.accountNo)u.acc=u.acc||r.accountNo}return u}
+function uOf(id){var a=users();for(var i=0;i<a.length;i++)if(a[i].id===id)return a[i];return{id:id,name:'',phone:id,email:'',card:'',acc:''}}
+var CARDS={},REQ={},WAL={};
+function busy(){var a=document.activeElement,v=document.getElementById('view');return !!(a&&v&&v.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))}
+try{db.ref('cards').on('value',function(s){CARDS=s.val()||{};if(S.tab==='gmcards'&&!busy())render()});
+db.ref('card_orders').on('value',function(s){REQ=s.val()||{};if(S.tab==='gmcards'&&!busy())render()});
+db.ref('wallets').on('value',function(s){WAL=s.val()||{};if(S.tab==='gmwallet'&&!busy())render()})}catch(e){}
+var INP='width:100%;padding:12px;border:1px solid #e3e5ea;border-radius:10px;font-size:15px;box-sizing:border-box;margin-top:6px';
+/* ---------- user picker (search) ---------- */
+var PICK={};
+function picker(key,ph){
+  var sel=PICK[key];
+  return '<label style="font-weight:700">User chuno</label>'+(sel?'<div class="row" style="margin-top:6px"><div class="grow"><strong>'+E(sel.name||'User')+'</strong><small>'+E(sel.phone)+' \u2022 '+E(sel.email)+'<br>ID: '+E(sel.id)+'</small></div><button class="btn small" onclick="gmPickClr(\''+key+'\')">Badlo</button></div>':
+  '<input id="pk_'+key+'" placeholder="'+(ph||'Gmail / phone / Account No. / Card number likho')+'" oninput="gmPickSearch(\''+key+'\')" style="'+INP+'"><div id="pkr_'+key+'"></div>')}
+window.gmPickSearch=function(key){var q=V('pk_'+key).toLowerCase(),box=document.getElementById('pkr_'+key);if(!box)return;if(q.length<2){box.innerHTML='';return}
+  var a=users().filter(function(u){return(u.name+' '+u.phone+' '+u.email+' '+u.id+' '+u.acc+' '+u.card).toLowerCase().indexOf(q)>-1}).slice(0,8);
+  box.innerHTML=a.map(function(u){return '<div class="row" style="margin-top:6px"><div class="grow"><strong>'+E(u.name||'User')+'</strong><small>'+E(u.phone)+' \u2022 '+E(u.email)+(u.acc?' \u2022 Account '+E(u.acc):'')+(u.card?' \u2022 Card '+E(u.card):'')+'</small></div><button class="btn small green" onclick="gmPick(\''+key+'\',\''+encodeURIComponent(u.id)+'\')">Chuno</button></div>'}).join('')||'<div class="empty">Koi user nahi mila.</div>'};
+window.gmPick=function(key,enc){PICK[key]=uOf(decodeURIComponent(enc));render()};
+window.gmPickClr=function(key){PICK[key]=null;render()};
+
+/* ================= GoMandii Cards ================= */
+var ACCSEL=null;
+function accCard(u){return '<div class="row"><div class="grow"><strong>'+E(u.name||'User')+'</strong><small>Account '+E(u.acc)+' \u2022 '+E(u.phone)+'<br>'+E(u.email)+(u.card?'<br><b style="color:#dc2626">Is customer ke paas pehle se card '+E(u.card)+' hai</b>':'')+'</small></div></div>'}
+window.gmAccLook=function(){var a=V('gmAccNo').replace(/\D/g,''),box=document.getElementById('gmAccBox');ACCSEL=null;if(!box)return;if(a.length<4){box.innerHTML='';return}
+  box.innerHTML='<small class="muted">Dhundh raha hoon...</small>';
+  db.ref('account_index/'+a).once('value').then(function(s){var id=s.val();if(!id){box.innerHTML='<div class="empty">Yeh Account No. nahi mila.</div>';return}
+    var u=withReq(uOf(id));u.acc=a;ACCSEL=u;box.innerHTML=accCard(u)})};
+function renderCards(){
+  var reqs=Object.keys(REQ).map(function(k){var x=REQ[k]||{};x._k=k;return x}).filter(function(x){return x.status==='pending'}).sort(function(a,b){return(b.createdAt||0)-(a.createdAt||0)});
+  var nums=Object.keys(CARDS).sort(function(a,b){return Number(a)-Number(b)});
+  var linked=nums.filter(function(n){return CARDS[n].uid&&CARDS[n].status!=='unlinked'});
+  var free=nums.filter(function(n){return !CARDS[n].uid||CARDS[n].status==='unlinked'});
+  var h='<div class="section"><div class="section-head"><div><h3>Card ko customer se jodo</h3><p>Sirf do number: customer ka <b>Account No.</b> (jo uske app mein dikhta hai) aur chhape hue <b>Card number</b>. Naam se nahi jodte, taki galti ya dhokha na ho.</p></div><span class="chip">'+free.length+' card khali</span></div>'+
+   '<label style="font-weight:700">Customer ka Account No. (4 number)</label><input id="gmAccNo" inputmode="numeric" maxlength="4" placeholder="4821" oninput="gmAccLook()" style="'+INP+'"><div id="gmAccBox" style="margin-top:8px">'+(ACCSEL?accCard(ACCSEL):'')+'</div>'+
+   '<label style="font-weight:700;display:block;margin-top:12px">Card number (jaise 9003)</label><input id="gmCardNo" inputmode="numeric" placeholder="9003" style="'+INP+'">'+
+   '<button class="btn green" style="margin-top:12px;width:100%" onclick="gmLink()">Jodo</button></div>';
+  h+='<div class="section"><div class="section-head"><div><h3>Customer ki Card requests</h3><p>Customer ne app mein "Order GoMandii Card" dabaya.</p></div><span class="chip '+(reqs.length?'amber':'')+'">'+reqs.length+'</span></div>'+
+   (reqs.map(function(x){return '<div class="order-card"><div class="order-top"><div><div class="order-id">'+E(x.name||'User')+' \u2022 Account '+E(x.accountNo||'-')+'</div><div class="muted">'+E(x.createdAtText||'')+'</div></div><span class="chip amber">Pending ₹'+(x.fee||50)+'</span></div><div class="order-items">Phone: '+E(x.phone||'-')+'<br>Email: '+E(x.email||'-')+'<br>Janam tithi: '+E(x.dob||'-')+'<br>ID: '+E(x._k)+'</div><div class="actions" style="margin-top:8px"><input id="rq_'+E(x._k)+'" inputmode="numeric" placeholder="Card number" style="padding:10px;border:1px solid #e3e5ea;border-radius:10px;width:130px"> <button class="btn small green" onclick="gmLinkReq(\''+encodeURIComponent(x._k)+'\')">Card jodo</button> <button class="btn small" onclick="gmReqDone(\''+encodeURIComponent(x._k)+'\')">Hatao</button></div></div>'}).join('')||'<div class="empty">Koi nayi request nahi.</div>')+'</div>';
+  h+='<div class="section"><div class="section-head"><div><h3>Jude hue cards</h3></div><span class="chip">'+linked.length+'</span></div>'+
+   (linked.map(function(n){var c=CARDS[n],u=uOf(c.uid),bal=(WAL[c.uid]||{}).balance||0,bl=c.status==='blocked';
+    return '<div class="row"><div class="grow"><strong>Card '+E(n)+' \u2022 '+E(c.name||u.name||'User')+'</strong><small>Account '+E(c.accountNo||u.acc||'-')+' \u2022 '+E(c.phone||u.phone)+' \u2022 '+E(c.email||u.email)+'<br>Balance '+rs(bal)+' \u2022 PIN '+(c.pinHash?'set':'nahi')+' \u2022 '+(bl?'<b style="color:#dc2626">BLOCKED</b>':c.status==='inactive'?'<b style="color:#d97706">Customer ne abhi chalu nahi kiya</b>':'Active')+'</small></div>'+
+    '<button class="btn small" onclick="gmCardSt(\''+n+'\',\''+(bl?(c.pinHash?'active':'inactive'):'blocked')+'\')">'+(bl?'Unblock':'Block')+'</button> <button class="btn small" style="color:#dc2626" onclick="gmUnlink(\''+n+'\')">Alag karo</button></div>'}).join('')||'<div class="empty">Abhi koi card jura nahi.</div>')+'</div>';
+  view(h)}
+function link(num,u){
+  num=String(num||'').replace(/\D/g,'');if(!num){N('Card number likho','error');return Promise.resolve()}
+  if(!u||!u.acc){N('Pehle customer ka Account No. likho','error');return Promise.resolve()}
+  var c=CARDS[num];
+  if(!c){N('Card '+num+' register nahi hai. Pehle "QR Sheet banao" mein register karo.','error');return Promise.resolve()}
+  if(c.uid&&c.status!=='unlinked'){N('Card '+num+' pehle se kisi se jura hai','error');return Promise.resolve()}
+  if(u.card){N('Is customer ke paas pehle se card '+u.card+' hai. Pehle usse "Alag karo".','error');return Promise.resolve()}
+  if(!u.phone||String(u.phone).replace(/\D/g,'').length<10||String(u.email||'').indexOf('@')<1){N('Is customer ka phone ya Gmail poora nahi hai','error');return Promise.resolve()}
+  if(!confirm('Card '+num+' ko jodein?\n\nNaam: '+(u.name||'User')+'\nAccount: '+u.acc+'\nPhone: '+u.phone+'\nGmail: '+u.email+(u.dob?'\nJanam tithi: '+u.dob:'')))return Promise.resolve();
+  var up={};
+  up['cards/'+num]={number:num,status:u.pinHash?'active':'inactive',pinHash:u.pinHash||null,dob:u.dob||null,uid:u.id,accountNo:u.acc,name:u.name||'',phone:u.phone||'',email:u.email||'',linkedAt:Date.now(),linkedAtText:new Date().toLocaleString(),createdAt:c.createdAt||Date.now()};
+  up['users/'+u.id+'/cardNumber']=num;up['card_orders/'+u.id+'/status']='done';
+  return db.ref().update(up).then(function(){N('Card '+num+' jud gaya: '+(u.name||u.phone)+(u.pinHash?'. Card chalu hai.':'. Customer app mein PIN set karke chalu karega.'));ACCSEL=null;render()}).catch(function(e){N('Fail: '+e.message,'error')})}
+window.gmLink=function(){return link(V('gmCardNo'),ACCSEL)};
+window.gmLinkReq=function(enc){var k=decodeURIComponent(enc),r=REQ[k]||{},u=withReq(uOf(k));u.acc=u.acc||r.accountNo||'';if(!u.acc){N('Is request mein Account No. nahi hai','error');return Promise.resolve()}return link(V('rq_'+k),u)};
+window.gmReqDone=function(enc){var k=decodeURIComponent(enc);if(confirm('Request hata dein?'))db.ref('card_orders/'+k+'/status').set('removed')};
+window.gmCardSt=function(n,st){if(!confirm('Card '+n+(st==='blocked'?' block karein?':' chalu karein?')))return;db.ref('cards/'+n).update({status:st,failCount:0,blockedAt:st==='blocked'?Date.now():null,blockedBy:st==='blocked'?'admin':null}).then(function(){N('Ho gaya')})};
+window.gmUnlink=function(n){var c=CARDS[n]||{};if(!confirm('Card '+n+' ko customer se alag karein? Card khali ho jayega.'))return;var up={};up['cards/'+n+'/status']='unlinked';up['cards/'+n+'/uid']=null;up['cards/'+n+'/name']=null;up['cards/'+n+'/phone']=null;up['cards/'+n+'/email']=null;up['cards/'+n+'/pinHash']=null;if(c.uid)up['users/'+c.uid+'/cardNumber']=null;db.ref().update(up).then(function(){N('Alag ho gaya')})};
+
+/* ================= QR Sheet ================= */
+var QR={from:'',to:'',cols:4,rows:[],html:''};
+function qrCell(n,px){return '<div style="border:1px dashed #bbb;padding:6px;text-align:center;page-break-inside:avoid;break-inside:avoid;font-family:Arial,sans-serif">'+window.gmQRSvg('GMC:'+n,px)+'<div style="font-weight:900;font-size:15px;letter-spacing:1px;margin-top:2px">GoMandii '+n+'</div></div>'}
+function sheetHtml(a,b,cols,px){var h='<div style="display:grid;grid-template-columns:repeat('+cols+',1fr);gap:6px;padding:8px">';for(var n=a;n<=b;n++)h+=qrCell(n,px);return h+'</div>'}
+function renderQr(){
+  view('<div class="section"><div class="section-head"><div><h3>QR Sheet banao</h3><p>Number ki range likho (jaise 9000 se 9199). Har number ka alag QR banega. Print karwa ke card par chipka do.</p></div></div>'+
+   '<div style="display:flex;gap:10px"><div style="flex:1"><label style="font-weight:700">Shuru number</label><input id="qrA" inputmode="numeric" value="'+E(QR.from)+'" placeholder="9000" style="'+INP+'"></div><div style="flex:1"><label style="font-weight:700">Aakhri number</label><input id="qrB" inputmode="numeric" value="'+E(QR.to)+'" placeholder="9199" style="'+INP+'"></div></div>'+
+   '<label style="font-weight:700;display:block;margin-top:10px">Ek line mein kitne QR</label><select id="qrC" style="'+INP+'"><option value="3"'+(QR.cols==3?' selected':'')+'>3 (bade)</option><option value="4"'+(QR.cols==4?' selected':'')+'>4 (normal)</option><option value="5"'+(QR.cols==5?' selected':'')+'>5 (chhote)</option></select>'+
+   '<button class="btn green" style="margin-top:12px;width:100%" onclick="gmQrMake()">Preview banao</button></div>'+
+   (QR.html?'<div class="section"><div class="section-head"><div><h3>'+QR.count+' QR taiyaar</h3><p>Pehle "Cards register karo" dabao (taki scan par card pehchana jaye), phir print karo.</p></div></div>'+
+   '<button class="btn" style="width:100%;margin-bottom:8px" onclick="gmQrReg()">1) Cards register karo ('+QR.from+'–'+QR.to+')</button>'+
+   '<button class="btn green" style="width:100%;margin-bottom:8px" onclick="gmQrPrint()">2) Print karo</button>'+
+   '<button class="btn" style="width:100%;margin-bottom:12px" onclick="gmQrDl()">File download karo (Chrome mein khol ke print)</button>'+
+   '<div style="max-height:420px;overflow:auto;border:1px solid #eee;border-radius:10px;background:#fff">'+QR.html+'</div></div>':''))}
+window.gmQrMake=function(){var a=parseInt(V('qrA'),10),b=parseInt(V('qrB'),10),c=parseInt(V('qrC'),10)||4;
+  if(!(a>0&&b>=a)){N('Sahi range likho (shuru number chhota hona chahiye)','error');return}
+  if(b-a>999){N('Ek baar mein 1000 se zyada QR nahi','error');return}
+  QR.from=a;QR.to=b;QR.cols=c;QR.count=b-a+1;QR.html=sheetHtml(a,b,c,c==3?150:c==4?120:96);render()};
+window.gmQrReg=function(){var up={},n,miss=0;for(n=QR.from;n<=QR.to;n++){if(!CARDS[n]){up['cards/'+n]={number:String(n),status:'unlinked',createdAt:Date.now()};miss++}}
+  if(!miss){N('Sab cards pehle se registered hain');return}
+  db.ref().update(up).then(function(){N(miss+' cards register ho gaye')}).catch(function(e){N('Fail: '+e.message,'error')})};
+window.gmQrPrint=function(){var o=document.getElementById('gmQrPrint');if(o)o.remove();o=document.createElement('div');o.id='gmQrPrint';
+  o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#fff;overflow:auto';
+  o.innerHTML='<style>@media print{body>*:not(#gmQrPrint){display:none!important}#gmQrPrint{position:static!important;overflow:visible!important}.gmqp-bar{display:none!important}}</style><div class="gmqp-bar" style="position:sticky;top:0;background:#fff;padding:10px;display:flex;gap:10px;border-bottom:1px solid #ddd"><button class="btn green" onclick="window.print()">Print</button><button class="btn" onclick="document.getElementById(\'gmQrPrint\').remove()">Band karo</button></div>'+QR.html;
+  document.body.appendChild(o)};
+window.gmQrDl=function(){var h='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GoMandii QR '+QR.from+'-'+QR.to+'</title><style>body{margin:0}@media print{.nb{display:none}}</style></head><body><div class="nb" style="padding:10px"><button onclick="window.print()" style="padding:12px 20px;font-size:16px">Print</button></div>'+QR.html+'</body></html>';
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h],{type:'text/html'}));a.download='gomandi-qr-'+QR.from+'-'+QR.to+'.html';document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)};
+
+/* ================= Card Scan ================= */
+var SC={stream:null,raf:0,card:null,det:null,busy:false};
+function renderScan(){
+  var c=SC.card,h='<div class="section"><div class="section-head"><div><h3>Card Scan</h3><p>Camera se card ka QR scan karo, ya number khud likho. Phir amount aur customer ka PIN.</p></div></div>';
+  if(!c){h+='<video id="gmVid" playsinline muted style="width:100%;border-radius:12px;background:#000;max-height:300px;display:none"></video><button class="btn green" style="width:100%;margin-top:8px" onclick="gmScanStart()">Camera kholo</button>'+
+    '<label style="font-weight:700;display:block;margin-top:14px">Ya card number likho</label><div style="display:flex;gap:8px"><input id="gmScNo" inputmode="numeric" placeholder="9232" style="'+INP+';flex:1"><button class="btn" style="margin-top:6px" onclick="gmScanNo()">Dhundo</button></div>'}
+  else{var bal=(WAL[c.uid]||{}).balance||0;
+    h+='<div class="order-card"><div class="order-top"><div><div class="order-id">Card '+E(c.number)+'</div><div class="muted">'+E(c.name||'')+' \u2022 Account '+E(c.accountNo||'-')+' \u2022 '+E(c.phone||'')+'</div></div><span class="chip '+(c.status==='active'?'':'amber')+'">'+E(c.status)+'</span></div><div class="order-items"><b>Wallet balance: '+rs(bal)+'</b></div></div>'+
+    (c.status==='active'?'<label style="font-weight:700;display:block;margin-top:10px">Order ID (agar hai, jaise MF123456)</label><input id="gmScOrd" placeholder="optional" oninput="gmScOrd()" style="'+INP+'">'+
+    '<label style="font-weight:700;display:block;margin-top:10px">Amount (₹)</label><input id="gmScAmt" type="number" inputmode="decimal" style="'+INP+'">'+
+    '<label style="font-weight:700;display:block;margin-top:10px">Customer ka PIN (customer khud daale)</label><input id="gmScPin" type="password" inputmode="numeric" maxlength="4" placeholder="\u2022\u2022\u2022\u2022" style="'+INP+';letter-spacing:8px;text-align:center">'+
+    '<button class="btn green" style="width:100%;margin-top:12px" onclick="gmScanPay()">Payment karo</button>':'<div class="empty">'+(c.status==='inactive'?'Customer ne abhi card chalu nahi kiya (PIN set nahi). Payment nahi ho sakta.':'Yeh card chalu nahi hai ('+E(c.status)+'). Payment nahi ho sakta.')+'</div>')+
+    '<button class="btn" style="width:100%;margin-top:8px" onclick="gmScanReset()">Dusra card scan karo</button>'}
+  view(h+'</div>')}
+function stopCam(){try{cancelAnimationFrame(SC.raf)}catch(e){}if(SC.stream){SC.stream.getTracks().forEach(function(t){t.stop()});SC.stream=null}}
+function loadJsQR(){return new Promise(function(res){if(window.jsQR)return res(true);var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';s.onload=function(){res(true)};s.onerror=function(){res(false)};document.head.appendChild(s)})}
+window.gmScanStart=async function(){
+  try{SC.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){N('Camera nahi khula. Number khud likh do.','error');return}
+  var v=document.getElementById('gmVid');v.style.display='block';v.srcObject=SC.stream;await v.play().catch(function(){});
+  var det=null;try{if('BarcodeDetector' in window)det=new BarcodeDetector({formats:['qr_code']})}catch(e){}
+  if(!det&&!(await loadJsQR())){N('Scanner load nahi hua. Number khud likh do.','error');stopCam();return}
+  var cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  (function loop(){SC.raf=requestAnimationFrame(loop);if(SC.busy||v.readyState<2||!v.videoWidth)return;SC.busy=true;
+    var done=function(t){SC.busy=false;if(t)found(t)};
+    try{if(det){det.detect(v).then(function(r){done(r&&r[0]&&r[0].rawValue)}).catch(function(){done()})}
+    else{cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);var id=cx.getImageData(0,0,cv.width,cv.height),q=window.jsQR(id.data,id.width,id.height);done(q&&q.data)}}catch(e){SC.busy=false}})()};
+function found(t){var m=/GMC:(\d+)/.exec(String(t));if(!m)return;stopCam();look(m[1])}
+window.gmScanNo=function(){var n=V('gmScNo').replace(/\D/g,'');if(n)look(n)};
+function look(n){db.ref('cards/'+n).once('value').then(function(s){var c=s.val();if(!c){N('Card '+n+' nahi mila','error');SC.card=null;render();return}
+  if(!c.uid||c.status==='unlinked'){N('Card '+n+' abhi kisi customer se jura nahi hai','error');SC.card=null;render();return}
+  c.number=c.number||n;SC.card=c;render()})}
+window.gmScanReset=function(){stopCam();SC.card=null;render()};
+window.gmScOrd=function(){var id=V('gmScOrd');if(id.length<6)return;var o=(data('orders')||{})[id];if(o&&o.billBreakdown){var a=document.getElementById('gmScAmt');if(a&&!a.value)a.value=o.billBreakdown.grandTotal}};
+window.gmScanPay=async function(){
+  var c=SC.card,amt=Math.round((parseFloat(V('gmScAmt'))||0)*100)/100,pin=V('gmScPin'),oid=V('gmScOrd');
+  if(!c)return;if(amt<=0){N('Amount likho','error');return}if(!/^\d{4}$/.test(pin)){N('Customer 4 number ka PIN daale','error');return}
+  var fresh=(await db.ref('cards/'+c.number).once('value')).val()||{};
+  if(fresh.status!=='active'){N('Card chalu nahi hai','error');SC.card=null;render();return}
+  if(!fresh.pinHash){N('Customer ne abhi PIN set nahi kiya. App mein GoMandii Card > Set PIN.','error');return}
+  var h1=await sha((fresh.accountNo||c.accountNo||'')+':'+pin),h2=await sha(c.number+':'+pin);
+  if(h1!==fresh.pinHash&&h2!==fresh.pinHash){var f=(fresh.failCount||0)+1,up={failCount:f};if(f>=5){up.status='blocked';up.blockedAt=Date.now();up.blockedBy='pin-fail'}
+    await db.ref('cards/'+c.number).update(up);N(f>=5?'5 baar galat PIN. Card block ho gaya.':'Galat PIN ('+f+'/5)','error');if(f>=5){SC.card=null;render()}return}
+  var r=await db.ref('wallets/'+c.uid+'/balance').transaction(function(b){b=Number(b)||0;return b>=amt?Math.round((b-amt)*100)/100:undefined});
+  if(!r.committed){N('Wallet mein balance kam hai','error');return}
+  var left=r.snapshot.val();
+  await db.ref('cards/'+c.number+'/failCount').set(0);
+  await db.ref('wallet_txn/'+c.uid).push({type:'debit',amount:amt,note:'GoMandii Card'+(oid?' \u2022 Order #'+oid:''),at:new Date().toLocaleString('en-IN'),ts:Date.now(),balanceAfter:left,by:'card'});
+  if(oid&&(data('orders')||{})[oid]){var pu={paymentMethod:'GoMandii Card',paymentStatus:'Paid (GoMandii Card)'};db.ref('orders/'+oid).update(pu);db.ref('admin/orders/'+oid).update(pu)}
+  SC.card=null;render();N('Payment ho gaya: '+rs(amt)+'. Bacha hua balance '+rs(left))};
+
+/* ================= Wallet Ledger ================= */
+var LG=[],LGL=false,LGD=false;
+function loadLedger(){LGL=true;db.ref('wallet_txn').once('value').then(function(s){var a=[];s.forEach(function(u){u.forEach(function(t){var v=t.val();v.uid=u.key;a.push(v)})});a.sort(function(x,y){return(y.ts||0)-(x.ts||0)});LG=a.slice(0,150);LGL=false;LGD=true;if(S.tab==='gmwallet'&&!busy())render()}).catch(function(){LGL=false;LGD=true})}
+function renderWallet(){
+  var tot=0,cnt=0;Object.keys(WAL).forEach(function(k){tot+=Number((WAL[k]||{}).balance)||0;cnt++});
+  view('<div class="section"><div class="section-head"><div><h3>Wallet Ledger</h3><p>Customers ke wallet mein kul paisa: <b>'+rs(tot)+'</b> ('+cnt+' wallets)</p></div></div>'+
+   '<h4 style="margin:10px 0 0">Customer ke wallet mein paisa jodo</h4><p class="muted" style="margin:2px 0 6px">Jab customer ne tumhe cash/UPI diya ho tab jodo. (Online gateway aane tak.)</p>'+picker('wal')+
+   '<label style="font-weight:700;display:block;margin-top:10px">Amount (₹)</label><input id="wlAmt" type="number" inputmode="decimal" style="'+INP+'"><label style="font-weight:700;display:block;margin-top:10px">Note</label><input id="wlNote" placeholder="jaise: Cash mila" style="'+INP+'">'+
+   '<button class="btn green" style="width:100%;margin-top:12px" onclick="gmWalAdd()">Wallet mein jodo</button></div>'+
+   '<div class="section"><div class="section-head"><div><h3>Aakhri transactions</h3></div><button class="btn small" onclick="gmLgReload()">Refresh</button></div>'+
+   (LG.map(function(t){var u=uOf(t.uid),c=t.type==='credit';return '<div class="row"><div class="grow"><strong>'+E(u.name||u.phone||t.uid)+'</strong><small>'+E(t.note||'')+' \u2022 '+E(t.at||'')+'<br>Balance baad mein: '+rs(t.balanceAfter)+'</small></div><b style="color:'+(c?'#0c831f':'#dc2626')+'">'+(c?'+':'-')+rs(t.amount)+'</b></div>'}).join('')||'<div class="empty">'+(LGL&&!LGD?'Load ho raha hai...':'Abhi koi transaction nahi.')+'</div>')+'</div>')}
+window.gmLgReload=function(){loadLedger()};
+window.gmWalAdd=function(){var u=PICK.wal,amt=Math.round((parseFloat(V('wlAmt'))||0)*100)/100,note=V('wlNote')||'Money added';
+  if(!u){N('Pehle customer chuno','error');return}if(amt<=0){N('Amount likho','error');return}
+  if(!confirm(rs(amt)+' '+(u.name||u.phone)+' ke wallet mein jodein?'))return;
+  db.ref('wallets/'+u.id+'/balance').transaction(function(b){return Math.round(((Number(b)||0)+amt)*100)/100}).then(function(r){
+    return db.ref('wallet_txn/'+u.id).push({type:'credit',amount:amt,note:note,at:new Date().toLocaleString('en-IN'),ts:Date.now(),balanceAfter:r.snapshot.val(),by:'admin'})}).then(function(){N('Wallet mein jud gaya');PICK.wal=null;loadLedger()}).catch(function(e){N('Fail: '+e.message,'error')})};
+
+/* ---------- hook render + nav ---------- */
+var prev=window.render;
+window.render=function(){var t=S.tab;if(t!=='gmscan')stopCam();
+  if(t==='gmcards')return renderCards();if(t==='gmqr')return renderQr();if(t==='gmscan')return renderScan();
+  if(t==='gmwallet'){if(!LGD&&!LGL)loadLedger();return renderWallet()}
+  return prev.apply(this,arguments)};
+try{var nb=document.querySelector('#navsheet .navbox');if(nb&&!nb.querySelector('[data-gmx=gmcards]')){
+  [['gmcards','💳 GoMandii Cards'],['gmscan','📷 Card Scan'],['gmqr','🖨 QR Sheet banao'],['gmwallet','💰 Wallet Ledger']].forEach(function(p){var b=document.createElement('button');b.className='navbtn';b.setAttribute('data-gmx',p[0]);b.setAttribute('onclick',"go('"+p[0]+"');closeNav()");b.textContent=p[1];nb.appendChild(b)})}}catch(e){}
 })();
 </script>
 </body>
