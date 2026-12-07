@@ -6516,5 +6516,89 @@ try{var nb=document.querySelector('#navsheet .navbox');if(nb&&!nb.querySelector(
   [['gmcards','💳 GoMandii Cards'],['gmscan','📷 Card Scan'],['gmqr','🖨 QR Sheet banao'],['gmwallet','💰 Wallet Ledger']].forEach(function(p){var b=document.createElement('button');b.className='navbtn';b.setAttribute('data-gmx',p[0]);b.setAttribute('onclick',"go('"+p[0]+"');closeNav()");b.textContent=p[1];nb.appendChild(b)})}}catch(e){}
 })();
 </script>
+<script type="text/plain" data-mf-gated id="gm_adm_help">
+(function(){
+var TT={gmhelpmsg:'Need Help Messages',gmhelpctl:'Need Help Control'};
+try{Object.assign(tabs,TT)}catch(e){}
+var DEF={"root":{"msg":"How may I help you today?","ord":0,"opts":[{"t":"Order not received or delayed","to":"late"},{"t":"Item missing or wrong item","to":"item"},{"t":"Damaged or poor quality product","to":"quality"},{"t":"Payment problem","to":"pay"},{"t":"Cancellation or refund","to":"refund"},{"t":"Delivery address or location","to":"addr"},{"t":"Delivery partner issue","to":"rider"},{"t":"GoMandii Money or Card","to":"money"},{"t":"Packaging or bill issue","to":"pack"},{"t":"App or login problem","to":"app"},{"t":"Offers or promotions","to":"offers"},{"t":"Something else","to":"other"}]},"late":{"msg":"What happened with the delivery of your order?","ord":1,"opts":[{"t":"My order is taking too long","to":"@c"},{"t":"Order shows delivered but I did not receive it","to":"@c"},{"t":"Order status is not updating","to":"@c"},{"t":"Order was cancelled without my request","to":"@c"},{"t":"Delivery partner is not reachable","to":"@c"},{"t":"Back to main menu","to":"root"}]},"item":{"msg":"Which item problem did you face?","ord":1,"opts":[{"t":"One or more items are missing","to":"@c"},{"t":"I received a wrong item","to":"@c"},{"t":"Quantity or weight is less than ordered","to":"@c"},{"t":"I received an extra item that I did not order","to":"@c"},{"t":"Back to main menu","to":"root"}]},"quality":{"msg":"Please tell us about the product quality issue.","ord":1,"opts":[{"t":"Product is damaged or broken","to":"@c"},{"t":"Product is expired or close to expiry","to":"@c"},{"t":"Fruits or vegetables are not fresh","to":"@c"},{"t":"Product is leaking or spoiled","to":"@c"},{"t":"Product does not match the photo","to":"@c"},{"t":"Back to main menu","to":"root"}]},"pay":{"msg":"What kind of payment issue are you facing?","ord":1,"opts":[{"t":"Money was deducted but order was not placed","to":"@c"},{"t":"Payment failed but money was deducted","to":"@c"},{"t":"I was charged twice","to":"@c"},{"t":"Cash on Delivery problem","to":"@c"},{"t":"Wrong amount or extra charges","to":"@c"},{"t":"Payment option is not working","to":"@c"},{"t":"Back to main menu","to":"root"}]},"refund":{"msg":"What would you like help with?","ord":1,"opts":[{"t":"I want to cancel my order","to":"@c"},{"t":"Refund has not reached me","to":"@c"},{"t":"Refund amount is wrong","to":"@c"},{"t":"I want to replace an item","to":"@c"},{"t":"I want to return an item","to":"@c"},{"t":"Back to main menu","to":"root"}]},"addr":{"msg":"Which address or location problem do you have?","ord":0,"opts":[{"t":"Order is going to a wrong address","to":"@c"},{"t":"I want to change my delivery address","to":"@c"},{"t":"Location is not detected properly","to":"@c"},{"t":"I cannot add or delete an address","to":"@c"},{"t":"My area is not serviceable","to":"@c"},{"t":"Back to main menu","to":"root"}]},"rider":{"msg":"What issue did you face with the delivery partner?","ord":1,"opts":[{"t":"Delivery partner was rude or misbehaved","to":"@c"},{"t":"Delivery partner asked for extra money","to":"@c"},{"t":"Delivery partner did not come to my door","to":"@c"},{"t":"Delivery OTP problem","to":"@c"},{"t":"Wrong location shown on live tracking","to":"@c"},{"t":"Back to main menu","to":"root"}]},"money":{"msg":"What do you need help with?","ord":0,"opts":[{"t":"GoMandii Money balance is wrong","to":"@c"},{"t":"Money added but balance not updated","to":"@c"},{"t":"Wallet payment failed at checkout","to":"@c"},{"t":"GoMandii Card application status","to":"@c"},{"t":"Card PIN problem","to":"@c"},{"t":"I want to block my card","to":"@c"},{"t":"Back to main menu","to":"root"}]},"pack":{"msg":"Please choose your issue.","ord":1,"opts":[{"t":"Packaging was torn or open","to":"@c"},{"t":"Bill or invoice is wrong","to":"@c"},{"t":"I did not get my bill","to":"@c"},{"t":"Too much or too little packaging","to":"@c"},{"t":"Back to main menu","to":"root"}]},"app":{"msg":"What problem are you facing in the app?","ord":0,"opts":[{"t":"I cannot log in or OTP is not coming","to":"@c"},{"t":"App is slow or hanging","to":"@c"},{"t":"App is crashing or showing a blank screen","to":"@c"},{"t":"Cart or checkout is not working","to":"@c"},{"t":"Search or voice assistant is not working","to":"@c"},{"t":"I want to delete my account","to":"@c"},{"t":"Back to main menu","to":"root"}]},"offers":{"msg":"What do you want to know about offers?","ord":0,"opts":[{"t":"Offer or coupon is not applying","to":"@c"},{"t":"Offer price is different at checkout","to":"@c"},{"t":"I did not get my cashback or reward","to":"@c"},{"t":"I want to know about current offers","to":"@c"},{"t":"Back to main menu","to":"root"}]},"other":{"msg":"Please choose the closest option.","ord":0,"opts":[{"t":"I want to give feedback or a suggestion","to":"@c"},{"t":"I want to partner or sell on GoMandii","to":"@c"},{"t":"I have a different problem","to":"@c"},{"t":"Back to main menu","to":"root"}]}};
+function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function N(m,t){try{notify(m,t||'success')}catch(e){alert(m)}}
+function view(h){document.getElementById('view').innerHTML=h}
+function busy(){var a=document.activeElement,v=document.getElementById('view');return !!(a&&v&&v.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))}
+var INP='width:100%;padding:11px;border:1px solid #e3e5ea;border-radius:10px;font-size:15px;box-sizing:border-box;margin-top:6px;font-family:inherit';
+var TICK={},CFG=null,WK=null,FILT='open',QRY='';
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function openCount(){var n=0;Object.keys(TICK).forEach(function(k){if((TICK[k]||{}).status!=='resolved')n++});return n}
+function badge(){try{var b=document.querySelector('#navsheet [data-gmx=gmhelpmsg]');if(b){var n=openCount();b.textContent='🎧 Need Help Messages'+(n?' ('+n+' open)':'')}}catch(e){}}
+try{
+db.ref('help_tickets').on('value',function(s){TICK=s.val()||{};badge();if(S.tab==='gmhelpmsg'&&!busy())render()});
+db.ref('help_config/treeJson').on('value',function(s){var v=s.val();try{CFG=v?JSON.parse(v):null}catch(e){CFG=null}if(S.tab!=='gmhelpctl'||!WK){WK=null}if(S.tab==='gmhelpctl'&&!busy())render()});
+}catch(e){}
+
+/* ---------------- messages ---------------- */
+function renderMsgs(){
+  var ids=Object.keys(TICK).map(function(k){return TICK[k]||{}}).filter(function(t){return t.id});
+  ids.sort(function(a,b){return(b.createdAt||0)-(a.createdAt||0)});
+  var q=QRY.toLowerCase();
+  var list=ids.filter(function(t){
+    if(FILT==='open'&&t.status==='resolved')return false;if(FILT==='resolved'&&t.status!=='resolved')return false;
+    if(!q)return true;return [t.id,t.name,t.phone,t.email,t.orderId,t.summary].join(' ').toLowerCase().indexOf(q)>-1});
+  var ch=function(k,l){return '<button class="btn small'+(FILT===k?' green':'')+'" onclick="gmHmF(\''+k+'\')">'+l+'</button>'};
+  view('<div class="section"><div class="section-head"><div><h3>Need Help Messages</h3><p>Complaint tickets raised by customers from the Need help chat. Open: <b>'+openCount()+'</b> &bull; Total: <b>'+ids.length+'</b></p></div></div>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+ch('open','Open')+ch('resolved','Resolved')+ch('all','All')+'</div>'+
+   '<input id="hmQ" placeholder="Search name, phone, ticket or order" value="'+E(QRY)+'" oninput="gmHmQ(this.value)" style="'+INP+'"></div>'+
+   (list.map(function(t){
+     var res=t.status==='resolved',path=(t.path||[]).map(function(p){return E(p)}).join(' &rsaquo; ');
+     var dob=t.dob?E(t.dob):'Not added';
+     return '<div class="section"><div class="section-head"><div><h3 style="font-size:16px">#'+E(t.id)+'</h3><p>'+E(t.createdAtText||'')+'</p></div><span style="padding:5px 12px;border-radius:14px;font-weight:700;font-size:13px;background:'+(res?'#e3f6e6':'#fff1d6')+';color:'+(res?'#0c831f':'#9a5b00')+'">'+(res?'Resolved':'Open')+'</span></div>'+
+      '<div style="line-height:1.7;font-size:15px"><b>Name:</b> '+E(t.name||'-')+'<br><b>Mobile:</b> '+(t.phone?'<a href="tel:'+E(t.phone)+'">'+E(t.phone)+'</a>':'-')+'<br><b>Email:</b> '+E(t.email||'-')+'<br><b>Date of birth:</b> '+dob+'<br><b>Address:</b> '+E(t.address||'-')+
+      (t.orderInfo?'<br><b>Order:</b> '+E(t.orderInfo)+(t.orderStatus?' ('+E(t.orderStatus)+')':''):'')+'</div>'+
+      '<div style="margin-top:10px;padding:12px;background:#f4f6fb;border-radius:12px;font-size:15px"><b>Complaint summary</b><br>'+(path||E(t.summary||''))+'</div>'+
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn '+(res?'':'green')+'" style="flex:1" onclick="gmHmSt(\''+E(t.id)+'\','+(res?'false':'true')+')">'+(res?'Reopen':'Mark resolved')+'</button><button class="btn" style="color:#dc2626" onclick="gmHmDel(\''+E(t.id)+'\')">Delete</button></div></div>'
+   }).join('')||'<div class="empty">No tickets here.</div>'))
+}
+window.gmHmF=function(k){FILT=k;render()};
+window.gmHmQ=function(v){QRY=v;var pos=v.length;render();var i=document.getElementById('hmQ');if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(e){}}};
+window.gmHmSt=function(id,r){var u={status:r?'resolved':'open'};u.resolvedAt=r?Date.now():null;db.ref('help_tickets/'+id).update(u).then(function(){N(r?'Marked as resolved':'Ticket reopened')}).catch(function(e){N('Failed: '+e.message,'error')})};
+window.gmHmDel=function(id){if(!confirm('Delete ticket #'+id+'?'))return;db.ref('help_tickets/'+id).remove().then(function(){N('Ticket deleted')}).catch(function(e){N('Failed: '+e.message,'error')})};
+
+/* ---------------- control (menu editor) ---------------- */
+function work(){if(!WK)WK=clone(CFG||DEF);return WK}
+function targets(sel){
+  var o='<option value="@c"'+(sel==='@c'?' selected':'')+'>Finish: ask to raise a ticket</option>';
+  Object.keys(work()).forEach(function(k){o+='<option value="'+E(k)+'"'+(sel===k?' selected':'')+'>Go to: '+E(k)+'</option>'});return o}
+function renderCtl(){
+  var T=work(),h='<div class="section"><div class="section-head"><div><h3>Need Help Control</h3><p>Edit what the customer sees in the Need help chat. Each step has a message and buttons. A button can open another step, or finish and raise a ticket.</p></div></div>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn green" onclick="gmHcSave()">Save and publish</button><button class="btn" onclick="gmHcAdd()">+ Add new step</button><button class="btn" style="color:#dc2626" onclick="gmHcReset()">Reset to default</button></div></div>';
+  Object.keys(T).forEach(function(id){
+    var nd=T[id];
+    h+='<div class="section"><div class="section-head"><div><h3 style="font-size:16px">Step: '+E(id)+(id==='root'?' (first screen)':'')+'</h3></div>'+(id==='root'?'':'<button class="btn small" style="color:#dc2626" onclick="gmHcDelNode(\''+E(id)+'\')">Delete step</button>')+'</div>'+
+     '<label style="font-weight:700">Message shown by the assistant</label><textarea style="'+INP+';height:70px" oninput="gmHcMsg(\''+E(id)+'\',this.value)">'+E(nd.msg||'')+'</textarea>'+
+     '<label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-weight:600"><input type="checkbox" '+(nd.ord?'checked':'')+' onchange="gmHcOrd(\''+E(id)+'\',this.checked)"> Ask the customer to select an order first</label>'+
+     '<label style="font-weight:700">Buttons</label>';
+    (nd.opts||[]).forEach(function(o,i){
+      h+='<div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input value="'+E(o.t)+'" oninput="gmHcOptT(\''+E(id)+'\','+i+',this.value)" style="'+INP+';margin-top:0;flex:1.3"><select onchange="gmHcOptTo(\''+E(id)+'\','+i+',this.value)" style="'+INP+';margin-top:0;flex:1">'+targets(o.to)+'</select><button class="btn small" style="color:#dc2626" onclick="gmHcOptDel(\''+E(id)+'\','+i+')">&times;</button></div>'});
+    h+='<button class="btn small" style="margin-top:10px" onclick="gmHcOptAdd(\''+E(id)+'\')">+ Add button</button></div>'});
+  view(h)}
+window.gmHcMsg=function(id,v){work()[id].msg=v};
+window.gmHcOrd=function(id,v){work()[id].ord=v?1:0};
+window.gmHcOptT=function(id,i,v){work()[id].opts[i].t=v};
+window.gmHcOptTo=function(id,i,v){work()[id].opts[i].to=v};
+window.gmHcOptDel=function(id,i){work()[id].opts.splice(i,1);render()};
+window.gmHcOptAdd=function(id){var o=work()[id].opts=work()[id].opts||[];o.push({t:'New button',to:'@c'});render()};
+window.gmHcAdd=function(){var n=prompt('Name for the new step (letters and numbers only, for example: refund2)');if(!n)return;n=n.toLowerCase().replace(/[^a-z0-9_]/g,'');if(!n){N('Use letters and numbers only','error');return}if(work()[n]){N('This step already exists','error');return}work()[n]={msg:'Write the assistant message here',ord:0,opts:[{t:'Back to main menu',to:'root'}]};render()};
+window.gmHcDelNode=function(id){if(id==='root')return;if(!confirm('Delete step "'+id+'"? Buttons that open it will go to the main menu.'))return;var T=work();delete T[id];Object.keys(T).forEach(function(k){(T[k].opts||[]).forEach(function(o){if(o.to===id)o.to='root'})});render()};
+window.gmHcSave=function(){var T=work();
+  if(!T.root||!(T.root.opts||[]).length){N('The first screen needs at least one button','error');return}
+  for(var k in T){T[k].msg=String(T[k].msg||'').trim();if(!T[k].msg){N('Step "'+k+'" has an empty message','error');return}T[k].opts=(T[k].opts||[]).filter(function(o){return String(o.t||'').trim()});T[k].opts.forEach(function(o){o.t=o.t.trim();if(o.to!=='@c'&&!T[o.to])o.to='root'})}
+  db.ref('help_config/treeJson').set(JSON.stringify(T)).then(function(){N('Saved. Customers will see the new menu.');WK=null}).catch(function(e){N('Save failed: '+e.message,'error')})};
+window.gmHcReset=function(){if(!confirm('Reset the whole Need help menu to the default one?'))return;db.ref('help_config/treeJson').remove().then(function(){WK=null;N('Menu reset to default');render()}).catch(function(e){N('Failed: '+e.message,'error')})};
+
+var prev=window.render;
+window.render=function(){var t=S.tab;if(t==='gmhelpmsg')return renderMsgs();if(t==='gmhelpctl')return renderCtl();return prev.apply(this,arguments)};
+try{var nb=document.querySelector('#navsheet .navbox');if(nb&&!nb.querySelector('[data-gmx=gmhelpmsg]')){
+  [['gmhelpmsg','🎧 Need Help Messages'],['gmhelpctl','🛠 Need Help Control']].forEach(function(p){var b=document.createElement('button');b.className='navbtn';b.setAttribute('data-gmx',p[0]);b.setAttribute('onclick',"go('"+p[0]+"');closeNav()");b.textContent=p[1];nb.appendChild(b)});badge()}}catch(e){}
+})();
+</script>
 </body>
 </html>
