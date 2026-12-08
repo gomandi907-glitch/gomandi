@@ -1140,7 +1140,7 @@ startFallbackGeo();
       var pd=null;try{pd=await pr.json()}catch(e){}
       var pg=pick(pd,'Mappls road route');
       if(pg)return pg;
-      why+='srv'+pr.status;
+      why+='srv'+pr.status+(pd&&pd.detail?'['+String(pd.detail).slice(0,40)+']':'');
     }catch(e){why+='srvnet'}
     if(mapplsReady()){
       var pts=encodeURIComponent(lng)+','+encodeURIComponent(lat)+';'+encodeURIComponent(c.lng)+','+encodeURIComponent(c.lat);
