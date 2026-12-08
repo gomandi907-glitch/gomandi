@@ -1129,14 +1129,36 @@ startFallbackGeo();
   /* ---------- red route with fallbacks ---------- */
   var routeSeq=0;
   async function getRoute(lat,lng,c){
-    if(mapplsReady()){
-      try{
-        var url='https://route.mappls.com/route/direction/route_eta/biking/'+encodeURIComponent(lng)+','+encodeURIComponent(lat)+';'+encodeURIComponent(c.lng)+','+encodeURIComponent(c.lat)+'?overview=full&geometries=geojson&steps=false&region=ind&access_token='+encodeURIComponent(mapplsToken());
-        var r=await fetch(url,{headers:{'Accept':'application/json'}});var d=await r.json();
-        var rt=d&&d.routes&&d.routes[0];
-        if(rt&&rt.geometry&&rt.geometry.coordinates&&rt.geometry.coordinates.length)return {coords:rt.geometry.coordinates,distance:Number(rt.distance||0),duration:Number(rt.duration||0),src:'Mappls road route'};
-      }catch(e){}
+    var why='';
+    function pick(d,src){
+      var rt=d&&d.routes&&d.routes[0];
+      if(rt&&rt.geometry&&rt.geometry.coordinates&&rt.geometry.coordinates.length)return {coords:rt.geometry.coordinates,distance:Number(rt.distance||0),duration:Number(rt.duration||0),src:src};
+      return null;
     }
+    try{
+      var pr=await fetch('/api/route?fromLat='+encodeURIComponent(lat)+'&fromLng='+encodeURIComponent(lng)+'&toLat='+encodeURIComponent(c.lat)+'&toLng='+encodeURIComponent(c.lng),{headers:{'Accept':'application/json'}});
+      var pd=null;try{pd=await pr.json()}catch(e){}
+      var pg=pick(pd,'Mappls road route');
+      if(pg)return pg;
+      why+='srv'+pr.status;
+    }catch(e){why+='srvnet'}
+    if(mapplsReady()){
+      var pts=encodeURIComponent(lng)+','+encodeURIComponent(lat)+';'+encodeURIComponent(c.lng)+','+encodeURIComponent(c.lat);
+      var qs='overview=full&geometries=geojson&steps=false&region=ind';
+      var urls=[
+        'https://route.mappls.com/route/direction/route_eta/biking/'+pts+'?'+qs+'&access_token='+encodeURIComponent(mapplsToken()),
+        'https://apis.mappls.com/advancedmaps/v1/'+encodeURIComponent(mapplsToken())+'/route_eta/biking/'+pts+'?'+qs
+      ];
+      for(var i=0;i<urls.length;i++){
+        try{
+          var r=await fetch(urls[i],{headers:{'Accept':'application/json'}});
+          var d=null;try{d=await r.json()}catch(e){}
+          var got=pick(d,'Mappls road route');
+          if(got)return got;
+          why+=(why?',':'')+r.status;
+        }catch(e){why+=(why?',':'')+'net'}
+      }
+    }else why='nokey';
     try{
       var u2='https://router.project-osrm.org/route/v1/driving/'+lng+','+lat+';'+c.lng+','+c.lat+'?overview=full&geometries=geojson';
       var r2=await fetch(u2);var d2=await r2.json();
@@ -1144,7 +1166,7 @@ startFallbackGeo();
       if(rt2&&rt2.geometry&&rt2.geometry.coordinates&&rt2.geometry.coordinates.length){
         var co=rt2.geometry.coordinates.slice();
         co.unshift([lng,lat]);co.push([c.lng,c.lat]);
-        return {coords:co,distance:Number(rt2.distance||0),duration:Number(rt2.duration||0),src:'road route'};
+        return {coords:co,distance:Number(rt2.distance||0),duration:Number(rt2.duration||0),src:'OSM road route'+(why?' (Mappls '+why+')':'')};
       }
     }catch(e){}
     var dist=haversine({lat:lat,lng:lng},c);
