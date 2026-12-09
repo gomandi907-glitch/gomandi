@@ -7555,12 +7555,10 @@ body.dark-mode #mfPerfPage,body.dark-mode #mfPerfPage .page-header,body.dark-mod
 body.dark-mode #mfPerfPage .mfp-note{color:#b5b5b5}
 </style>
 <style id="gm_smooth_fix">
-/* GPU-composited premium slide (transform/opacity only) */
-html .page-overlay{transform:translate3d(100%,0,0);-webkit-transform:translate3d(100%,0,0);backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .34s cubic-bezier(.32,.72,0,1);box-shadow:-8px 0 24px rgba(0,0,0,0)}
-html .page-overlay.active{transform:translate3d(0,0,0);-webkit-transform:translate3d(0,0,0);will-change:transform}
-html .bottom-drawer,html body #categoryPageDrawer{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+/* smooth slide: transform-only. At rest NO transform is kept (a transformed parent breaks fixed-position children such as the map pin picker) */
+html .page-overlay{transform:translate3d(100%,0,0);-webkit-transform:translate3d(100%,0,0);transition:transform .34s cubic-bezier(.32,.72,0,1)}
+html .page-overlay.active{transform:none;-webkit-transform:none}
 html .product-full-screen{transition:transform .34s cubic-bezier(.32,.72,0,1)}
-.gm-ill,.gm-qic{transform:translateZ(0)}
 @media (prefers-reduced-motion:reduce){html .page-overlay{transition-duration:.01s!important}}
 html.mf-lite .page-overlay{transition-duration:.2s!important}
 </style>
