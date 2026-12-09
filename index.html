@@ -6058,7 +6058,12 @@ function verify(){
 }
 function gate(kind){return new Promise(function(res){
   if(!lockOn(kind)){res(true);return}
-  verify().then(function(){unlockedAt=Date.now();res(true)},function(){toast("Verification failed. Please use your phone's fingerprint / screen lock correctly.","error");res(false)});
+  /* lighter lock: pause animations while the system lock screen is up, and continue only after it has fully closed and the page has repainted */
+  var H=document.documentElement;try{H.classList.add("gm-authing")}catch(e){}
+  function done(ok){try{setTimeout(function(){H.classList.remove("gm-authing")},350)}catch(e){}
+    if(!ok){res(false);return}
+    try{requestAnimationFrame(function(){setTimeout(function(){res(true)},120)})}catch(e){res(true)}}
+  verify().then(function(){unlockedAt=Date.now();done(true)},function(){toast("Verification failed. Please use your phone's fingerprint / screen lock correctly.","error");done(false)});
 })}
 
 /* orders page lock */
@@ -7562,5 +7567,35 @@ html .product-full-screen{transition:transform .34s cubic-bezier(.32,.72,0,1)}
 @media (prefers-reduced-motion:reduce){html .page-overlay{transition-duration:.01s!important}}
 html.mf-lite .page-overlay{transition-duration:.2s!important}
 </style>
+<style id="gm_lock_flat_css">
+html.gm-authing *,html.gm-authing *::before,html.gm-authing *::after{animation-play-state:paused!important}
+</style>
+<script id="gm_flat_map">(function(){"use strict";
+/* Flat, light Mappls maps: no 3D tilt/rotation/buildings, lower pixel ratio. Every step is guarded: if the SDK lacks a call, it is skipped. */
+function flat(m){
+ try{m.setPitch&&m.setPitch(0)}catch(e){}
+ try{m.setMaxPitch&&m.setMaxPitch(0)}catch(e){}
+ try{m.dragRotate&&m.dragRotate.disable()}catch(e){}
+ try{m.touchZoomRotate&&m.touchZoomRotate.disableRotation&&m.touchZoomRotate.disableRotation()}catch(e){}
+ try{m.touchPitch&&m.touchPitch.disable&&m.touchPitch.disable()}catch(e){}
+ try{m.setPixelRatio&&m.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5))}catch(e){}
+ function noExtrude(){try{var st=m.getStyle&&m.getStyle();if(!st||!st.layers)return;st.layers.forEach(function(l){if(l.type==="fill-extrusion"){try{m.setLayoutProperty(l.id,"visibility","none")}catch(e){}}})}catch(e){}}
+ try{if(m.on){m.on("load",noExtrude);m.on("styledata",noExtrude)}}catch(e){}
+ noExtrude();
+ try{var el=m.getContainer&&m.getContainer();if(el)hide3d(el)}catch(e){}
+}
+function hide3d(root){
+ function run(){try{root.querySelectorAll("*").forEach(function(n){if(n.children.length===0&&(n.textContent||"").trim()==="3D"){var b=n.closest("button,[role=button],div")||n;b.style.display="none";var pv=b.previousElementSibling;if(pv&&(pv.textContent||"").trim()===""&&pv.querySelector&&pv.querySelector("svg,img"))pv.style.display="none"}})}catch(e){}}
+ run();try{var mo=new MutationObserver(function(){run()});mo.observe(root,{childList:true,subtree:true});setTimeout(function(){try{mo.disconnect()}catch(e){}},8000)}catch(e){}
+}
+function patch(){
+ var M=window.mappls;if(!M||typeof M.Map!=="function"||M.Map.__gmFlat)return false;
+ var O=M.Map;
+ function F(){var m=Reflect.construct(O,arguments,new.target===F?O:new.target);try{flat(m)}catch(e){}return m}
+ try{F.prototype=O.prototype;Object.setPrototypeOf(F,O);F.__gmFlat=true;M.Map=F}catch(e){return false}
+ return true;
+}
+var n=0,t=setInterval(function(){if(patch()||++n>240)clearInterval(t)},250);
+})();</script>
 </body>
 </html>
