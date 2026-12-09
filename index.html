@@ -7597,5 +7597,39 @@ function patch(){
 }
 var n=0,t=setInterval(function(){if(patch()||++n>240)clearInterval(t)},250);
 })();</script>
+<style id="gm_focus_css">
+/* hide the 3D / compass control of Mappls maps (maps stay flat) */
+.mappls-container [class*="compass"],.mappls-container [class*="3d" i],.mappls-container [class*="pitch"]{display:none!important}
+/* focus mode: while a full page is open, the screens behind it are not painted and their animations are paused */
+html.gm-focus-home #homeScreen{visibility:hidden!important}
+html.gm-focus-home #homeScreen *,html.gm-focus-home #homeScreen *::before,html.gm-focus-home #homeScreen *::after{animation-play-state:paused!important}
+html.gm-focus-prof #profileDrawer{visibility:hidden!important}
+html.gm-focus-prof #profileDrawer *{animation-play-state:paused!important}
+</style>
+<script id="gm_focus_mode">(function(){"use strict";
+/* RULE: when any option/page is opened, only that page is active. Screens behind it stop painting, their animations and videos pause, and everything comes back instantly on Back. Works automatically for every page-overlay / full-height drawer (also future options). Nothing is removed or reset. */
+var H=document.documentElement,tm=null,obs=null,seen=[],paused=[];
+function on(e){return !!(e&&e.classList&&e.classList.contains("active"))}
+function fullDrawerOpen(){var l=document.querySelectorAll(".bottom-drawer.active");for(var i=0;i<l.length;i++){try{if(l[i].getBoundingClientRect().height>=(window.innerHeight||600)*.9)return true}catch(e){}}return false}
+function state(){
+ var ov=!!document.querySelector(".page-overlay.active"),pr=on(document.getElementById("profileDrawer"));
+ var cat=on(document.getElementById("categoryPageDrawer"));return {home:ov||pr||cat||fullDrawerOpen(),prof:ov&&pr};
+}
+function pauseVideos(){try{[].slice.call(document.querySelectorAll("#homeScreen video")).forEach(function(v){if(!v.paused){v.__gmP=1;try{v.pause()}catch(e){}paused.push(v)}})}catch(e){}}
+function resumeVideos(){try{paused.splice(0).forEach(function(v){if(v.__gmP){v.__gmP=0;try{var r=v.play();if(r&&r.catch)r.catch(function(){})}catch(e){}}})}catch(e){}}
+function apply(){
+ var s=state();
+ if(!s.home){H.classList.remove("gm-focus-home");resumeVideos()}
+ if(!s.prof)H.classList.remove("gm-focus-prof");
+ clearTimeout(tm);
+ if(s.home||s.prof)tm=setTimeout(function(){var q=state();
+   if(q.home){H.classList.add("gm-focus-home");pauseVideos()}if(q.prof)H.classList.add("gm-focus-prof")},520);
+}
+function watch(){
+ var list=[].slice.call(document.querySelectorAll(".page-overlay,.bottom-drawer,#categoryPageDrawer"));
+ list.forEach(function(e){if(!e||seen.indexOf(e)>-1)return;seen.push(e);try{obs.observe(e,{attributes:true,attributeFilter:["class"]})}catch(x){}});
+}
+try{obs=new MutationObserver(apply);watch();setInterval(watch,3000);apply()}catch(e){}
+})();</script>
 </body>
 </html>
