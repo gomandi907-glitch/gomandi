@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>GoMandii Delivery Partner</title>
+<script id="gm-theme-early">try{var m=localStorage.getItem("gmTheme"),d=m==="dark"||((m!=="light")&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("gm-dark");if(localStorage.getItem("gmLite")==="1")document.documentElement.classList.add("gm-lite")}catch(e){}</script>
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
@@ -1703,5 +1704,372 @@ document.addEventListener("visibilitychange",function(){if(document.hidden||!del
 window.addEventListener("pageshow",function(){try{if(deliveryMap&&deliveryMap.resize)deliveryMap.resize()}catch(e){}});
 })();</script>
 
+<script id="gm-gps-kick-v1">(function(){"use strict";
+/* If the map is open but no GPS fix has arrived yet, restart the GPS watch and ask once more (precise, then coarse) - no need to switch location off/on */
+function active(){var ov=document.getElementById("deliveryMapOverlay");return !!(ov&&ov.classList.contains("active"))}
+function ok(pos){try{pushLiveLocation(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy||0)}catch(e){}}
+function kick(){
+ try{if(!active()||!navigator.geolocation)return;if(typeof lastRiderPos!=="undefined"&&lastRiderPos)return;
+  try{stopFallbackGeo();startFallbackGeo()}catch(e){}
+  navigator.geolocation.getCurrentPosition(ok,function(){try{navigator.geolocation.getCurrentPosition(ok,function(){},{enableHighAccuracy:false,timeout:10000,maximumAge:60000})}catch(e){}},{enableHighAccuracy:true,timeout:8000,maximumAge:10000})
+ }catch(e){}}
+setInterval(kick,3500);
+})();</script>
+<style id="gm-pro-css">
+/* ===== GoMandii Delivery PRO pack (additive only) ===== */
+.test-badge{display:none!important}
+.app{padding-top:0}
+.topbar{padding-top:calc(14px + env(safe-area-inset-top,0px))}
+@keyframes gmFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes gmPulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}100%{box-shadow:0 0 0 12px rgba(34,197,94,0)}}
+@keyframes gmSlide{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+.view.active{animation:gmFade .28s ease both}
+.btn,.gm-menu-row,.nav-item,.gm-pm button{transition:transform .12s ease,background .18s ease}
+.btn:active,.nav-item:active{transform:scale(.96)}
+.nav-item.active i{transform:translateY(-1px) scale(1.12);transition:transform .2s ease}
+html.gm-lite *,html.gm-lite *::before,html.gm-lite *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){.view.active,#gmPro,.gm-pcard{animation:none!important}}
+
+/* home strip */
+#gmHomeStrip{margin:0 0 12px}
+.gm-duty{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #eceef1;border-radius:16px;padding:12px 14px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+.gm-duty .dot{width:12px;height:12px;border-radius:50%;background:#9ca3af;flex:0 0 auto}
+.gm-duty.on .dot{background:#22c55e;animation:gmPulse 1.6s infinite}
+.gm-duty .tx{flex:1;min-width:0}.gm-duty .tx b{display:block;font-size:15px}.gm-duty .tx span{font-size:12px;color:#6c717c}
+.gm-sw{position:relative;width:52px;height:30px;border-radius:30px;background:#cbd5e1;border:0;flex:0 0 auto;transition:background .2s}
+.gm-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .2s}
+.gm-sw.on{background:#16a34a}.gm-sw.on::after{transform:translateX(22px)}
+.gm-today{display:flex;gap:8px;margin-top:10px}
+.gm-today>div{flex:1;background:#fff;border:1px solid #eceef1;border-radius:14px;padding:10px 8px;text-align:center}
+.gm-today b{display:block;font-size:18px;color:#16a34a}.gm-today span{font-size:11px;color:#6c717c}
+.gm-goal{margin-top:10px;background:#fff;border:1px solid #eceef1;border-radius:14px;padding:10px 12px}
+.gm-goal .h{display:flex;justify-content:space-between;font-size:12px;color:#6c717c;margin-bottom:6px}.gm-goal .h b{color:#1c1f24}
+.gm-bar{height:8px;border-radius:8px;background:#e5e7eb;overflow:hidden}.gm-bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#22c55e,#16a34a);transition:width .5s ease}
+.gm-ai{margin-top:10px;border-radius:16px;padding:12px 14px;background:linear-gradient(135deg,#eef6ff,#f0fdf4);border:1px solid #dbeafe;display:flex;gap:11px;align-items:flex-start}
+.gm-ai .ic{width:36px;height:36px;border-radius:12px;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.gm-ai b{font-size:12px;color:#2563eb;letter-spacing:.3px;display:block}.gm-ai div.m{font-size:13.5px;color:#1f2937;line-height:1.45;margin-top:2px}
+.gm-ai button{margin-top:8px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:800;font-size:12.5px;padding:8px 12px}
+.gm-wx{font-size:12px;color:#475569;margin-top:6px}
+.gm-pro-meta{display:flex;gap:8px;flex-wrap:wrap;font-size:12px}
+.gm-pro-meta span{background:#eafaf1;color:#166534;border-radius:20px;padding:3px 9px;font-weight:700}
+.gm-pro-meta span.near{background:#fff4e0;color:#b26a00}
+.gm-off .order-card .btn-solid{opacity:.45}
+
+/* profile extra card */
+#gmProCard{margin-top:12px}
+#gmProCard .gm-menu-row{cursor:pointer}
+
+/* pro overlay */
+#gmPro{position:fixed;inset:0;z-index:100040;background:#f4f5f7;display:none;flex-direction:column;animation:gmSlide .28s cubic-bezier(.22,.8,.3,1) both}
+#gmPro.on{display:flex}
+#gmPro .hd{padding:calc(14px + env(safe-area-inset-top,0px)) 14px 12px;background:#fff;border-bottom:1px solid #eceef1;display:flex;align-items:center;gap:12px;flex:0 0 auto}
+#gmPro .hd h2{margin:0;font-size:18px;font-weight:800}
+#gmPro .bd{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px calc(34px + env(safe-area-inset-bottom,0px))}
+.gm-pcard{background:#fff;border:1px solid #eceef1;border-radius:16px;padding:14px 15px;margin-bottom:12px;box-shadow:0 2px 10px rgba(20,30,20,.05);animation:gmRise .35s ease both}
+.gm-pcard h3{margin:0 0 8px;font-size:14px}
+.gm-pcard p{margin:0;font-size:13.5px;line-height:1.5;color:#454a52}
+.gm-hero{background:linear-gradient(135deg,#16a34a,#0f8a3c);color:#fff;border:0}
+.gm-hero .big{font-size:36px;font-weight:900;letter-spacing:-.5px}.gm-hero .s{font-size:13px;opacity:.9}
+.gm-hero .pill{display:inline-block;margin-top:10px;background:rgba(255,255,255,.18);border-radius:10px;padding:6px 10px;font-size:12px}
+.gm-seg{display:flex;background:#e9ecef;border-radius:12px;padding:3px;margin-bottom:12px}
+.gm-seg button{flex:1;border:0;background:transparent;border-radius:10px;padding:9px 4px;font-weight:800;font-size:13px;color:#4b5563}
+.gm-seg button.on{background:#fff;color:#16a34a;box-shadow:0 1px 5px rgba(0,0,0,.12)}
+.gm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.gm-grid>div{background:#fff;border:1px solid #eceef1;border-radius:14px;padding:12px}
+.gm-grid b{display:block;font-size:20px}.gm-grid span{font-size:12px;color:#6c717c}
+.gm-chart{display:flex;align-items:flex-end;gap:7px;height:120px;padding-top:8px}
+.gm-chart div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10.5px;color:#6c717c}
+.gm-chart i{display:block;width:100%;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#22c55e,#16a34a);min-height:3px;transition:height .5s ease}
+.gm-chart em{font-style:normal;font-size:10px;color:#1c1f24;font-weight:800;margin-bottom:2px}
+.gm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #f0f1f3}
+.gm-row:last-child{border-bottom:0}.gm-row b{font-size:14.5px;display:block}.gm-row span.s{font-size:12px;color:#7b828d}
+.gm-in{width:100%;padding:12px;border:1.5px solid #e2e8f0;border-radius:12px;font:inherit;background:#fff;color:inherit}
+.gm-pbtn{width:100%;border:0;border-radius:14px;padding:14px;font:800 15px system-ui;margin-top:10px;background:#16a34a;color:#fff}
+.gm-pbtn.w{background:#fff;color:#16a34a;border:1.5px solid #16a34a}.gm-pbtn.r{background:#dc2626}
+.gm-sos{width:150px;height:150px;border-radius:50%;border:0;margin:6px auto 12px;display:block;background:radial-gradient(circle at 35% 30%,#ef4444,#b91c1c);color:#fff;font:900 30px system-ui;letter-spacing:1px;box-shadow:0 12px 30px rgba(185,28,28,.45);animation:gmPulse 1.8s infinite}
+.gm-sos small{display:block;font-size:11px;font-weight:700;opacity:.9;letter-spacing:0}
+.gm-faq summary{font-weight:800;font-size:14px;padding:11px 0;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px}
+.gm-faq summary::-webkit-details-marker{display:none}.gm-faq summary::after{content:"+";color:#16a34a;font-size:18px}
+.gm-faq details[open] summary::after{content:"\2212"}.gm-faq details{border-bottom:1px solid #f0f1f3}.gm-faq details p{padding:0 0 12px}
+.gm-stars2 button{border:0;background:none;font-size:34px;color:#d1d5db;padding:0 3px}.gm-stars2 button.on{color:#f5b301}
+.gm-tkt{background:#f7f8fa;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:13px}
+.gm-tkt .rp{margin-top:6px;padding:8px 10px;border-radius:10px;background:#eafaf1;color:#166534}
+.gm-theme3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.gm-theme3 button{border:2px solid #e5e8ec;border-radius:14px;background:#fff;padding:10px 6px;font-weight:800;font-size:13px;color:#1c1f24}
+.gm-theme3 button.on{border-color:#16a34a;background:#f0fdf4}
+.gm-theme3 .pv{height:54px;border-radius:10px;margin-bottom:7px;border:1px solid #d1d5db;position:relative;overflow:hidden}
+.gm-theme3 .pv::after{content:"";position:absolute;left:8px;right:8px;top:10px;height:10px;border-radius:6px;background:rgba(127,127,127,.35);box-shadow:0 16px 0 rgba(127,127,127,.25)}
+.pv.l{background:#f4f5f7}.pv.d{background:#0f1412}.pv.s{background:linear-gradient(115deg,#f4f5f7 50%,#0f1412 50%)}
+#gmSosModal{position:fixed;inset:0;z-index:100200;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:20px}
+#gmSosModal.on{display:flex}#gmSosModal .bx{background:#fff;border-radius:20px;padding:20px;width:100%;max-width:340px;text-align:center}
+
+/* ===== DARK MODE ===== */
+html.gm-dark{color-scheme:dark}
+html.gm-dark body,html.gm-dark html{background:#0f1412;color:#e8ece9}
+html.gm-dark body{background:#0f1412;color:#e8ece9}
+html.gm-dark .topbar{background:#14532d}
+html.gm-dark .card,html.gm-dark .gm-card,html.gm-dark .gm-card2,html.gm-dark .gm-pcard,html.gm-dark .gm-duty,html.gm-dark .gm-today>div,html.gm-dark .gm-goal,html.gm-dark .gm-grid>div,html.gm-dark .join-location-sheet,html.gm-dark .sheet,html.gm-dark .delivery-map-bottom,html.gm-dark .gm-pop-card,html.gm-dark #gmVehSheet,html.gm-dark #gmOtpModal .bx,html.gm-dark #gmCancelModal .bx,html.gm-dark #gmSosModal .bx,html.gm-dark .gm-lcard{background:#1a211d!important;border-color:#27312b!important;color:#e8ece9}
+html.gm-dark .gm-sum,html.gm-dark .gm-hero{background:linear-gradient(135deg,#15803d,#14532d)!important;color:#fff}
+html.gm-dark .gm-page,html.gm-dark #gmPro,html.gm-dark #gmOnb,html.gm-dark #gmMe,html.gm-dark .app{background:#0f1412}
+html.gm-dark .gm-page-head,html.gm-dark #gmPro .hd,html.gm-dark .bottom-nav,html.gm-dark .gm-back,html.gm-dark #gmSplash{background:#161d19!important;border-color:#27312b!important;color:#e8ece9}
+html.gm-dark #gmSplash div{color:#e8ece9!important}
+html.gm-dark .gm-back{box-shadow:none}
+html.gm-dark .nav-item{color:#8c9892}html.gm-dark .nav-item.active{color:#4ade80}
+html.gm-dark .section-title,html.gm-dark .order-id,html.gm-dark .gm-tx b,html.gm-dark .gm-page-head h2,html.gm-dark .gm-top b,html.gm-dark .sheet h2,html.gm-dark .delivery-map-bottom b,html.gm-dark .gm-top h2,html.gm-dark .gm-lcard h2,html.gm-dark .gm-pcard h3,html.gm-dark .gm-row b,html.gm-dark .gm-chart em,html.gm-dark .gm-goal .h b,html.gm-dark .profile-name,html.gm-dark .stat-box b,html.gm-dark .hist-left b,html.gm-dark .gm-kv b,html.gm-dark .gm-faq summary,html.gm-dark #gmVehSheet h4,html.gm-dark #gmCancelModal h3.x{color:#e8ece9!important}
+html.gm-dark .order-sub,html.gm-dark .gm-tx span,html.gm-dark .gm-top .ph,html.gm-dark .gm-line,html.gm-dark .gm-foot,html.gm-dark .gm-kv span,html.gm-dark .stat-box span,html.gm-dark .hist-left div,html.gm-dark .field label,html.gm-dark .gm-card2 label,html.gm-dark .gm-sec,html.gm-dark .delivery-map-bottom .muted,html.gm-dark .gm-pcard p,html.gm-dark .gm-row span.s,html.gm-dark .gm-duty .tx span,html.gm-dark .gm-today span,html.gm-dark .gm-grid span,html.gm-dark .gm-goal .h,html.gm-dark .empty-note,html.gm-dark .gm-empty,html.gm-dark .gm-chart div,html.gm-dark .detail-line,html.gm-dark .gm-item,html.gm-dark #gmVehInfo,html.gm-dark #gmCancelModal p,html.gm-dark #gmOtpModal p,html.gm-dark .gm-lcard p,html.gm-dark .join-location-sheet p,html.gm-dark .gm-wx,html.gm-dark .gm-pop-card .by{color:#9aa5a0!important}
+html.gm-dark .order-addr,html.gm-dark .stat-box,html.gm-dark .gm-pop-text,html.gm-dark .gm-tkt,html.gm-dark .gm-ins-box{background:#121815!important;color:#d5dcd8!important;border-color:#27312b!important}
+html.gm-dark .gm-ins-box{background:#2a2410!important;color:#f3dca0!important}
+html.gm-dark .field input,html.gm-dark .gm-card2 input,html.gm-dark .gm-card2 select,html.gm-dark .deliver-select,html.gm-dark .gm-in,html.gm-dark #gmOtpIn{background:#121815!important;color:#e8ece9!important;border-color:#2f3b34!important}
+html.gm-dark .btn-outline,html.gm-dark .btn-danger,html.gm-dark .gm-btn.w,html.gm-dark .gm-pbtn.w,html.gm-dark .gm-btnrow button.o{background:#161d19!important}
+html.gm-dark .delivery-map-bottom button.secondary,html.gm-dark .gm-close{background:#27312b!important;color:#e8ece9!important}
+html.gm-dark .gm-call-btn{background:#1a211d!important}
+html.gm-dark .gm-menu-row+.gm-menu-row,html.gm-dark .gm-menu button,html.gm-dark .hist-row,html.gm-dark .item-row,html.gm-dark .gm-item,html.gm-dark .gm-row,html.gm-dark .gm-thumb,html.gm-dark .gm-faq details{border-color:#27312b!important}
+html.gm-dark .gm-menu button{background:transparent!important;color:#e8ece9}
+html.gm-dark .gm-menu-row:active{background:#202a24}
+html.gm-dark .gm-ic{background:rgba(127,127,127,.2)!important}
+html.gm-dark .gm-seg{background:#121815}html.gm-dark .gm-seg button{color:#9aa5a0}html.gm-dark .gm-seg button.on{background:#27312b;color:#4ade80}
+html.gm-dark .gm-theme3 button{background:#161d19;border-color:#2f3b34;color:#e8ece9}html.gm-dark .gm-theme3 button.on{border-color:#22c55e;background:#12241a}
+html.gm-dark .gm-bar{background:#27312b}
+html.gm-dark .gm-ai{background:linear-gradient(135deg,#10203a,#0f2a1c);border-color:#1e3a5f}
+html.gm-dark .gm-ai div.m{color:#dbe7f5}html.gm-dark .gm-ai b{color:#7db3ff}
+html.gm-dark .gm-pro-meta span{background:#12301f;color:#7ee08f}html.gm-dark .gm-pro-meta span.near{background:#3a2a0c;color:#ffc766}
+html.gm-dark .gm-chip.pending{background:#3a2a0c;color:#ffc766}html.gm-dark .gm-chip.approved{background:#12301f;color:#7ee08f}html.gm-dark .gm-chip.rejected{background:#3b1717;color:#fca5a5}
+html.gm-dark .active-badge{background:#12301f}html.gm-dark .payout-note{background:#12301f;color:#7ee08f}
+html.gm-dark .gm-veh{background:#161d19;border-color:#2f3b34;color:#e8ece9}html.gm-dark .gm-veh.sel{background:#12241a;border-color:#22c55e}
+html.gm-dark .gm-tx b,html.gm-dark .profile-avatar{color:#e8ece9}
+html.gm-dark .profile-avatar{background:#12301f;color:#4ade80}
+html.gm-dark .gm-photo{background:#121815;border-color:#3a4640;color:#9aa5a0}
+html.gm-dark .delivery-map-back,html.gm-dark .delivery-map-status{background:#1a211d!important;color:#e8ece9!important}
+html.gm-dark #deliveryMapOverlay{background:#0f1412}
+html.gm-dark .toast{background:#e8ece9;color:#0f1412}
+html.gm-dark #gmSosModal h3,html.gm-dark #gmSosModal p{color:#e8ece9}
+html.gm-dark .gm-stars .off{color:#3a4640}
+html.gm-dark .gm-pop-ic{background:#3a2a0c}
+html.gm-dark [style*="background:#fff;"],html.gm-dark [style$="background:#fff"],html.gm-dark [style*="background: #fff;"]{background:#1a211d!important}
+html.gm-dark [style*="color:#1c1f24"],html.gm-dark [style*="color:#111"],html.gm-dark [style*="color:#374151"],html.gm-dark [style*="color:#0f172a"]{color:#e8ece9!important}
+html.gm-dark [style*="color:#64748b"],html.gm-dark [style*="color:#475569"],html.gm-dark [style*="color:#6b7280"],html.gm-dark [style*="color:#6d737c"],html.gm-dark [style*="color:#7b828d"],html.gm-dark [style*="color:#888"],html.gm-dark [style*="color:#777"]{color:#9aa5a0!important}
+</style>
+<script id="gm-pro-v1">(function(){"use strict";
+var $=function(i){return document.getElementById(i)};
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}return null}
+function E(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
+function lang(){return ls("gmLang")==="en"?"en":"hi"}
+var D={
+en:{earn:"Earnings & Insights",appear:"Appearance & Language",set:"App Settings",safe:"Safety & SOS",help:"Help & Support",rate:"Rate & Share",priv:"Privacy & Terms",about:"About",
+ earnS:"Week, month, payout & goal",appearS:"Light, Dark, System, Language",setS:"Sound, vibration, battery saver",safeS:"SOS, emergency contact, tips",helpS:"FAQ & message GoMandii",rateS:"Give feedback, share app",privS:"How your data is used",aboutS:"Version & account",
+ more:"More",online:"Online",offline:"Offline",onS:"You will get new order alerts",offS:"You will not get alerts or join orders",offJoin:"You are Offline. Go Online first to join an order.",
+ today:"Today",week:"This week",month:"This month",all:"All time",orders:"Orders",tips:"Tips",avg:"Avg / order",best:"Best day",goal:"Daily goal",goalOf:"orders today",goalDone:"Goal complete! Great work",streak:"Streak",days:"days",
+ payout:"Next payout",payoutS:"Every Wednesday (admin-controlled)",adj:"Admin bonus / penalty",recent:"Recent deliveries",none:"No deliveries yet",perDay:"Orders per day goal",share:"Share summary",
+ ai:"SMART ASSISTANT",aiOff:"You are Offline. Turn Online to get new orders.",aiActive:"Your delivery is in progress. Open Order Location and start navigation.",aiActiveB:"Open Order Location",aiNear:"Nearest order is about {d} km from you.",aiNearB:"See order",aiNew:"{n} new orders waiting. Join the nearest one first.",aiGoal:"Only {n} more orders to reach today's goal.",aiLunch:"Lunch rush (12-3). More orders expected, stay Online.",aiDinner:"Dinner rush (7-10). Best time to earn.",aiNight:"Late night: share your location with someone and ride safe.",aiIdle:"No orders right now. New orders show here instantly.",
+ rain:"Rain nearby, ride slow and keep the bag covered.",hot:"Very hot, drink water regularly.",cold:"Cold, wear warm clothes.",
+ themeT:"Theme",langT:"Language",tl:"Light",td:"Dark",ts:"System",themeNote:"System follows your phone setting.",
+ snd:"New order sound",sndS:"Beep when a new order arrives",vib:"Vibration",vibS:"Vibrate on new order",voice:"Voice alert",voiceS:"Speak 'New order' aloud",awake:"Keep screen on",awakeS:"Screen stays on while app is open",lite:"Battery saver",liteS:"Turn off animations for smooth, low-battery use",
+ sos:"SOS",sosS:"Tap in emergency",sosAsk:"Send emergency alert?",sosAskP:"GoMandii will get your location. You can also call 112.",sosSend:"Send alert",call112:"Call 112 (Police/Ambulance)",cancel:"Cancel",sent:"Alert sent to GoMandii",sentF:"Alert could not be sent. Call 112.",ecT:"My emergency contact",ecPh:"Mobile number",ecSave:"Save contact",ecCall:"Call my contact",shareLoc:"Share my live location",locNo:"Location not available. Turn GPS on.",callSup:"Call GoMandii support",
+ tipsT:"Safety tips",t1:"Follow traffic rules, always wear a helmet.",t2:"Never rush for a delivery. Your safety is first.",t3:"Do not use phone while riding. Use voice navigation.",t4:"In an unsafe area or at night, tell someone your route.",t5:"Share OTP only after you reach the customer.",
+ faqT:"Frequently asked",msgT:"Message GoMandii",msgPh:"Write your problem here",send:"Send message",sentM:"Message sent. We will reply soon.",myT:"My messages",reply:"Reply",
+ f1q:"How do I get orders?",f1a:"Keep yourself Online on Home. New orders appear there. Tap Join to take one.",
+ f2q:"When do I get my payout?",f2a:"Every Wednesday. Admin controls the schedule. Save your bank details in Profile.",
+ f3q:"Customer is not answering?",f3a:"Use the Call button on the map screen. Wait a few minutes, then contact GoMandii support from here.",
+ f4q:"Wrong or missing address?",f4a:"Call the customer from the map screen. If still stuck, message support with the order number.",
+ f5q:"Why did my account get blocked?",f5a:"Admin can switch an account OFF for rule breaks or pending documents. Message support to know the reason.",
+ f6q:"How is my pay calculated?",f6a:"Fixed pay per delivered order, plus 100% of customer tips. Admin bonus or penalty is added separately.",
+ f7q:"GPS or map not working?",f7a:"Turn on phone Location (High accuracy), allow location permission to the app, and keep internet on.",
+ f8q:"How to change my bank details?",f8a:"Profile > Bank Details > edit and save.",
+ rateT:"Rate this app",ratePh:"What can we improve? (optional)",rateSend:"Submit feedback",thanks:"Thank you!",shareApp:"Share GoMandii Delivery",shareTx:"Join GoMandii as a delivery partner and earn every week:",copied:"Link copied",
+ ver:"Version",pid:"Partner ID",em:"Email",status:"Account status",
+ privB:"We collect your name, phone, documents, bank details and live location only to run deliveries, pay you and keep you safe. Your location is shared with the customer only during an active order. Documents are visible only to GoMandii admin. Ask support to correct or delete your data.",
+ termB:"You agree to deliver orders carefully, follow traffic rules, keep the customer OTP private, and not misuse the app. Pay is per delivered order plus tips. GoMandii may switch an account OFF for rule violations.",
+ netErr:"Could not save. Check internet.",saved:"Saved",noMsg:"No messages yet"},
+hi:{earn:"Kamaai & Insights",appear:"Theme & Bhasha",set:"App Settings",safe:"Safety & SOS",help:"Madad & Support",rate:"Rate & Share",priv:"Privacy & Terms",about:"App ke baare me",
+ earnS:"Hafta, mahina, payout & goal",appearS:"Light, Dark, System, Bhasha",setS:"Awaaz, vibration, battery saver",safeS:"SOS, emergency contact, tips",helpS:"FAQ & GoMandii ko message",rateS:"Feedback do, app share karo",privS:"Aapka data kaise use hota hai",aboutS:"Version & account",
+ more:"Aur options",online:"Online",offline:"Offline",onS:"Naye order ka alert milega",offS:"Alert nahi milega, order join nahi kar sakoge",offJoin:"Aap Offline ho. Order join karne ke liye pehle Online karo.",
+ today:"Aaj",week:"Is hafte",month:"Is mahine",all:"Total",orders:"Orders",tips:"Tips",avg:"Avg / order",best:"Best din",goal:"Aaj ka goal",goalOf:"order aaj",goalDone:"Goal poora! Bahut badhiya",streak:"Streak",days:"din",
+ payout:"Agla payout",payoutS:"Har Wednesday (admin tay karta hai)",adj:"Admin bonus / penalty",recent:"Haal ki deliveries",none:"Abhi koi delivery nahi",perDay:"Roz ke orders ka goal",share:"Summary share karo",
+ ai:"SMART ASSISTANT",aiOff:"Aap Offline ho. Naye order ke liye Online karo.",aiActive:"Aapki delivery chal rahi hai. Order Location kholo aur navigation chalu karo.",aiActiveB:"Order Location kholo",aiNear:"Sabse paas ka order lagbhag {d} km door hai.",aiNearB:"Order dekho",aiNew:"{n} naye order wait kar rahe hain. Sabse paas wala pehle lo.",aiGoal:"Aaj ka goal poora karne ke liye sirf {n} order baaki.",aiLunch:"Lunch ka rush (12-3). Order zyada aayenge, Online raho.",aiDinner:"Dinner ka rush (7-10). Kamaai ka best time.",aiNight:"Raat ho gayi hai: apni location kisi ko bhejo aur dheere chalao.",aiIdle:"Abhi koi order nahi. Naya order yahan turant dikhega.",
+ rain:"Aas-paas barish hai, dheere chalao aur bag dhak ke rakho.",hot:"Bahut garmi hai, paani peete raho.",cold:"Thand hai, garam kapde pehno.",
+ themeT:"Theme",langT:"Bhasha",tl:"Light",td:"Dark",ts:"System",themeNote:"System aapke phone ki setting follow karta hai.",
+ snd:"Naye order ki awaaz",sndS:"Naya order aate hi beep",vib:"Vibration",vibS:"Naye order par vibrate",voice:"Voice alert",voiceS:"'Naya order' bolkar batao",awake:"Screen on rakho",awakeS:"App khula ho to screen band nahi hogi",lite:"Battery saver",liteS:"Animation band, smooth aur kam battery",
+ sos:"SOS",sosS:"Emergency me dabao",sosAsk:"Emergency alert bhejna hai?",sosAskP:"GoMandii ko aapki location milegi. Aap 112 par bhi call kar sakte ho.",sosSend:"Alert bhejo",call112:"112 par call (Police/Ambulance)",cancel:"Cancel",sent:"GoMandii ko alert chala gaya",sentF:"Alert nahi gaya. 112 par call karo.",ecT:"Mera emergency contact",ecPh:"Mobile number",ecSave:"Contact save karo",ecCall:"Mere contact ko call",shareLoc:"Meri live location bhejo",locNo:"Location nahi mili. GPS on karo.",callSup:"GoMandii support ko call",
+ tipsT:"Safety tips",t1:"Traffic rules follow karo, hamesha helmet pehno.",t2:"Delivery ke liye jaldbaazi nahi. Pehle aapki safety.",t3:"Chalate time phone mat chalao. Voice navigation use karo.",t4:"Unsafe jagah ya raat me kisi ko apna route batao.",t5:"OTP customer ke paas pahunch kar hi batao.",
+ faqT:"Aksar puche jaane wale sawal",msgT:"GoMandii ko message",msgPh:"Apni problem yahan likho",send:"Message bhejo",sentM:"Message chala gaya. Jaldi reply milega.",myT:"Mere messages",reply:"Reply",
+ f1q:"Order kaise milte hain?",f1a:"Home par Online raho. Naye order wahin dikhte hain. Join dabao aur order lo.",
+ f2q:"Payout kab milta hai?",f2a:"Har Wednesday. Schedule admin tay karta hai. Profile me bank details save rakho.",
+ f3q:"Customer phone nahi utha raha?",f3a:"Map screen ka Call button use karo. Kuch minute ruko, phir yahan se support ko message karo.",
+ f4q:"Address galat ya adhura hai?",f4a:"Map screen se customer ko call karo. Phir bhi dikkat ho to order number ke saath support ko message karo.",
+ f5q:"Mera account block kyun hua?",f5a:"Rule todne ya documents pending hone par admin account OFF kar sakta hai. Wajah jaanne ke liye support ko message karo.",
+ f6q:"Meri kamaai kaise judti hai?",f6a:"Har delivered order par fixed pay, aur customer tip ka 100%. Admin bonus ya penalty alag se judta hai.",
+ f7q:"GPS ya map nahi chal raha?",f7a:"Phone ki Location (High accuracy) on karo, app ko location permission do aur internet on rakho.",
+ f8q:"Bank details kaise badlu?",f8a:"Profile > Bank Details > edit karke save.",
+ rateT:"App ko rate karo",ratePh:"Kya behtar kar sakte hain? (optional)",rateSend:"Feedback bhejo",thanks:"Shukriya!",shareApp:"GoMandii Delivery share karo",shareTx:"GoMandii ke saath delivery partner bano aur har hafte kamao:",copied:"Link copy ho gaya",
+ ver:"Version",pid:"Partner ID",em:"Email",status:"Account status",
+ privB:"Hum aapka naam, phone, documents, bank details aur live location sirf delivery chalane, payout dene aur aapki safety ke liye lete hain. Location customer ko sirf active order ke time dikhti hai. Documents sirf GoMandii admin dekh sakta hai. Data sudharne ya delete karne ke liye support se kaho.",
+ termB:"Aap order dhyan se deliver karoge, traffic rules maanoge, customer OTP gupt rakhoge aur app ka galat use nahi karoge. Pay har delivered order par plus tips. Rule todne par GoMandii account OFF kar sakta hai.",
+ netErr:"Save nahi hua. Internet check karo.",saved:"Save ho gaya",noMsg:"Abhi koi message nahi"}};
+function g(k,r){var s=(D[lang()]&&D[lang()][k])||D.en[k]||k;if(r)for(var a in r)s=s.replace("{"+a+"}",r[a]);return s}
+function db(){return firebase.database()}
+function key(){try{return safeKey(MY_ID)}catch(e){return"me"}}
+function nm(){try{return myName()}catch(e){return""}}
+
+/* ---------------- THEME ---------------- */
+var mq=null;try{mq=window.matchMedia("(prefers-color-scheme: dark)")}catch(e){}
+function themeMode(){var m=ls("gmTheme");return m==="dark"||m==="light"?m:"system"}
+function applyTheme(){var m=themeMode(),dark=m==="dark"||(m==="system"&&mq&&mq.matches);document.documentElement.classList.toggle("gm-dark",!!dark);
+ var mt=document.querySelector('meta[name="theme-color"]');if(!mt){mt=document.createElement("meta");mt.name="theme-color";document.head.appendChild(mt)}mt.content=dark?"#14532d":"#16a34a"}
+if(mq){var f=function(){if(themeMode()==="system")applyTheme()};try{mq.addEventListener("change",f)}catch(e){try{mq.addListener(f)}catch(_){}}}
+function applyLite(){document.documentElement.classList.toggle("gm-lite",ls("gmLite")==="1")}
+
+/* ---------------- DATA ---------------- */
+function delivered(){try{return ordersArray().filter(function(o){return o.delivery&&o.delivery.riderId===MY_ID&&isDeliveredStatus(o)})}catch(e){return[]}}
+function amt(o){return payPerOrder()+tipOf(o)}
+function sod(ts){var d=new Date(ts);d.setHours(0,0,0,0);return d.getTime()}
+function stats(){var all=delivered(),now=Date.now(),t0=sod(now),w0=t0-6*864e5,m0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime();
+ function sum(list){return{n:list.length,amt:list.reduce(function(s,o){return s+amt(o)},0),tips:list.reduce(function(s,o){return s+tipOf(o)},0)}}
+ var td=all.filter(function(o){return Number(o.deliveredAt||0)>=t0}),wk=all.filter(function(o){return Number(o.deliveredAt||0)>=w0}),mo=all.filter(function(o){return Number(o.deliveredAt||0)>=m0});
+ var days=[];for(var i=6;i>=0;i--){var s=t0-i*864e5,e=s+864e5,l=all.filter(function(o){var t=Number(o.deliveredAt||0);return t>=s&&t<e});days.push({d:new Date(s),n:l.length,amt:sum(l).amt})}
+ var set={};all.forEach(function(o){if(o.deliveredAt)set[sod(Number(o.deliveredAt))]=1});var st=0,c=t0;if(!set[c])c-=864e5;while(set[c]){st++;c-=864e5}
+ var best=days.reduce(function(b,x){return x.amt>b.amt?x:b},{amt:0,n:0,d:null});
+ return{all:Object.assign(sum(all),{list:all}),today:sum(td),week:sum(wk),month:sum(mo),days:days,streak:st,best:best}}
+function goal(){var v=parseInt(ls("gmGoal"),10);return v>0?v:10}
+function money(n){return"₹"+Math.round(n)}
+
+/* ---------------- GPS cache ---------------- */
+var POS=null,posBusy=false;
+(function(){var o=window.setNativeLocation;if(typeof o==="function")window.setNativeLocation=function(a,b,c){var la=Number(a),ln=Number(b);if(isFinite(la)&&isFinite(ln))POS={lat:la,lng:ln,t:Date.now()};return o.apply(this,arguments)}})();
+function getPos(cb,maxAge){if(POS&&Date.now()-POS.t<(maxAge||60000)){cb(POS);return}if(!navigator.geolocation||posBusy){cb(POS);return}posBusy=true;
+ navigator.geolocation.getCurrentPosition(function(p){posBusy=false;POS={lat:p.coords.latitude,lng:p.coords.longitude,t:Date.now()};cb(POS)},function(){posBusy=false;cb(POS)},{enableHighAccuracy:false,maximumAge:60000,timeout:8000})}
+function km(a,b){var R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)*Math.sin(dn/2);return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))}
+
+/* ---------------- ONLINE / OFFLINE ---------------- */
+function isOnline(){return ls("gmOnline")!=="0"}
+function setOnline(v){ls("gmOnline",v?"1":"0");try{db().ref("delivery_partners/"+key()).update({online:!!v,onlineAt:Date.now(),lastSeen:Date.now()}).catch(function(){})}catch(e){}paintHome();decorate();paintWho();unlockAudio()}
+setInterval(function(){if(document.hidden||!isOnline())return;try{db().ref("delivery_partners/"+key()+"/lastSeen").set(Date.now()).catch(function(){})}catch(e){}},60000);
+
+/* ---------------- ALERTS (new order) ---------------- */
+var AC=null;function unlockAudio(){try{if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state==="suspended")AC.resume()}catch(e){}}
+["pointerdown","touchstart","keydown"].forEach(function(ev){document.addEventListener(ev,unlockAudio,{passive:true})});
+function beep(){try{unlockAudio();if(!AC)return;var t=AC.currentTime;[[880,0],[1175,.18],[880,.36],[1175,.54]].forEach(function(p){var o=AC.createOscillator(),gn=AC.createGain();o.type="sine";o.frequency.value=p[0];gn.gain.setValueAtTime(0,t+p[1]);gn.gain.linearRampToValueAtTime(.35,t+p[1]+.02);gn.gain.linearRampToValueAtTime(0,t+p[1]+.16);o.connect(gn);gn.connect(AC.destination);o.start(t+p[1]);o.stop(t+p[1]+.18)})}catch(e){}}
+function availKeys(){try{return ordersArray().filter(function(o){var d=o.delivery||{};return!d.riderId&&!isDeliveredStatus(o)&&!isCancelledStatus(o)}).map(function(o){return o._key})}catch(e){return[]}}
+var seen=null;
+setInterval(function(){try{if(!ORDERS_LOADED)return;var cur=availKeys();if(seen===null){seen={};cur.forEach(function(k){seen[k]=1});return}
+ var fresh=cur.filter(function(k){return!seen[k]});cur.forEach(function(k){seen[k]=1});
+ if(!fresh.length||!isOnline())return;
+ if(ls("gmSnd")!=="0")beep();if(ls("gmVib")!=="0"){try{navigator.vibrate&&navigator.vibrate([300,120,300])}catch(e){}}
+ if(ls("gmVoice")==="1"){try{var u=new SpeechSynthesisUtterance(lang()==="en"?"New order":"Naya order aaya");u.lang=lang()==="en"?"en-IN":"hi-IN";speechSynthesis.speak(u)}catch(e){}}
+ toast("🔔 "+(lang()==="en"?"New order received":"Naya order aaya"))}catch(e){}},2000);
+
+/* ---------------- WEATHER (free, no key) ---------------- */
+var WX=null,wxAt=0;
+function loadWx(){if(Date.now()-wxAt<20*60000)return;wxAt=Date.now();getPos(function(p){if(!p)return;try{fetch("https://api.open-meteo.com/v1/forecast?latitude="+p.lat.toFixed(3)+"&longitude="+p.lng.toFixed(3)+"&current=temperature_2m,precipitation,weather_code").then(function(r){return r.json()}).then(function(j){var c=j&&j.current;if(c)WX={t:c.temperature_2m,p:c.precipitation,c:c.weather_code};paintHome()}).catch(function(){})}catch(e){}},600000)}
+
+/* ---------------- HOME STRIP ---------------- */
+function assistant(){var st=stats(),av=availKeys(),act=null;
+ try{act=ordersArray().find(function(o){return o.delivery&&o.delivery.riderId===MY_ID&&!isDeliveredStatus(o)&&!isCancelledStatus(o)})}catch(e){}
+ if(!isOnline())return{m:g("aiOff")};
+ if(act)return{m:g("aiActive"),b:g("aiActiveB"),f:function(){switchTab("orderLocationView",document.querySelector('.nav-item[data-tab="orderLocationView"]'))}};
+ if(av.length){var best=null;if(POS){av.forEach(function(k){var l=null;try{l=customerLoc(ALL_ORDERS[k])}catch(e){}if(l){var d=km(POS,l);if(!best||d<best.d)best={k:k,d:d}}})}
+  if(best)return{m:g("aiNear",{d:best.d.toFixed(1)}),b:g("aiNearB"),f:function(){openOrderDetail(best.k)}};
+  return{m:g("aiNew",{n:av.length})}}
+ var left=goal()-st.today.n;if(st.today.n>0&&left>0&&left<=3)return{m:g("aiGoal",{n:left})};
+ var h=new Date().getHours();if(h>=12&&h<15)return{m:g("aiLunch")};if(h>=19&&h<22)return{m:g("aiDinner")};if(h>=23||h<5)return{m:g("aiNight")};
+ return{m:g("aiIdle")}}
+function wxLine(){if(!WX)return"";if(WX.p>0||(WX.c>=51&&WX.c<=99))return"🌧 "+g("rain");if(WX.t>=38)return"☀️ "+g("hot");if(WX.t<=10)return"❄️ "+g("cold");return""}
+function paintHome(){var hv=$("homeView"),hc=$("homeContent");if(!hv||!hc)return;var s=$("gmHomeStrip");if(!s){s=document.createElement("div");s.id="gmHomeStrip";hv.insertBefore(s,hc)}
+ var on=isOnline(),st=stats(),gl=goal(),pct=Math.min(100,Math.round(st.today.n/gl*100)),a=assistant(),w=wxLine();
+ hv.classList.toggle("gm-off",!on);
+ s._f=a.f||null;var sig=[on,st.today.n,st.today.amt,gl,a.m,w,lang(),themeMode()].join("|");if(s.getAttribute("data-s")===sig)return;s.setAttribute("data-s",sig);
+ s.innerHTML='<div class="gm-duty '+(on?"on":"")+'"><span class="dot"></span><div class="tx"><b>'+(on?g("online"):g("offline"))+'</b><span>'+(on?g("onS"):g("offS"))+'</span></div><button type="button" class="gm-sw '+(on?"on":"")+'" aria-label="online" onclick="gmPro.toggle()"></button></div>'+
+ '<div class="gm-today"><div><b>'+money(st.today.amt)+'</b><span>'+g("today")+'</span></div><div><b>'+st.today.n+'</b><span>'+g("orders")+'</span></div><div><b>'+money(st.week.amt)+'</b><span>'+g("week")+'</span></div></div>'+
+ '<div class="gm-goal" onclick="gmPro.go(\'earn\')"><div class="h"><span>'+g("goal")+'</span><b>'+(st.today.n>=gl?g("goalDone"):st.today.n+" / "+gl+" "+g("goalOf"))+'</b></div><div class="gm-bar"><i style="width:'+pct+'%"></i></div></div>'+
+ '<div class="gm-ai"><div class="ic"><i class="fa-solid fa-wand-magic-sparkles"></i></div><div><b>'+g("ai")+'</b><div class="m">'+E(a.m)+'</div>'+(w?'<div class="gm-wx">'+E(w)+'</div>':'')+(a.b?'<button type="button" onclick="gmPro.ai()">'+E(a.b)+'</button>':'')+'</div></div>';}
+function decorate(){var hc=$("homeContent");if(!hc)return;var cards=hc.querySelectorAll(".order-card");if(!cards.length)return;var mind=1e9,minEl=null;
+ cards.forEach(function(c){var old=c.querySelector(".gm-pro-meta");if(old)old.remove();var m=/openOrderDetail\('([^']+)'/.exec(c.getAttribute("onclick")||"");if(!m)return;var o=ALL_ORDERS[m[1]];if(!o)return;
+  var h='<span>'+money(amt(o))+' '+(lang()==="en"?"earning":"kamaai")+'</span>',l=null;try{l=customerLoc(o)}catch(e){}
+  if(l&&POS){var d=km(POS,l);h+='<span>'+d.toFixed(1)+' km</span>';if(d<mind){mind=d;minEl=c}c._d=d}
+  var div=document.createElement("div");div.className="gm-pro-meta";div.innerHTML=h;var ac=c.querySelector(".order-actions");if(ac)c.insertBefore(div,ac)});
+ if(minEl&&cards.length>1){var near=document.createElement("span");near.className="near";near.textContent=lang()==="en"?"Nearest":"Sabse paas";var mm=minEl.querySelector(".gm-pro-meta");if(mm)mm.appendChild(near)}}
+function paintWho(){var el=$("topbarWho");if(!el)return;try{el.textContent=nm()+" · "+(isOnline()?"● "+g("online"):"○ "+g("offline"))}catch(e){}}
+/* hook render() so strip, cards and header refresh with every order update */
+(function(){var r=window.render;if(typeof r!=="function")return;window.render=function(){var x=r.apply(this,arguments);try{paintWho();paintHome();decorate();paintMore()}catch(e){}return x}})();
+(function(){var j=window.joinOrder;if(typeof j!=="function")return;window.joinOrder=function(k){if(!isOnline()){toast(g("offJoin"));return}return j.apply(this,arguments)}})();
+setInterval(function(){try{var v=$("homeView");if(!document.hidden&&isOnline()&&v&&v.classList.contains("active")){getPos(function(){decorate();paintHome()},90000);loadWx()}}catch(e){}},15000);
+setTimeout(function(){getPos(function(){decorate();paintHome()},90000);loadWx()},2500);
+
+/* ---------------- PROFILE: extra menu ---------------- */
+var MENU=[["earn","fa-chart-line","#e8f1ff","#2f6fdb","earn","earnS"],["appear","fa-circle-half-stroke","#efe8ff","#6d3fd6","appear","appearS"],["set","fa-sliders","#eef2f4","#475569","set","setS"],["safe","fa-shield-heart","#ffe8e8","#dc2626","safe","safeS"],["help","fa-headset","#e6f7ff","#0a7ea4","help","helpS"],["rate","fa-star-half-stroke","#fff8d6","#d99a00","rate","rateS"],["priv","fa-user-shield","#eafaf1","#16a34a","priv","privS"],["about","fa-circle-info","#f1f3f5","#6b7280","about","aboutS"]];
+function paintMore(){var pv=$("profileView");if(!pv)return;var c=$("gmProCard");if(!c){c=document.createElement("div");c.id="gmProCard";c.className="card gm-menu";pv.appendChild(c)}
+ var sig=lang()+themeMode();if(c.getAttribute("data-s")===sig)return;c.setAttribute("data-s",sig);
+ c.innerHTML=MENU.map(function(m){var sub=m[0]==="appear"?(themeMode()==="dark"?g("td"):themeMode()==="light"?g("tl"):g("ts"))+" · "+(lang()==="en"?"English":"हिन्दी"):g(m[5]);
+  return'<div class="gm-menu-row" onclick="gmPro.go(\''+m[0]+'\')"><div class="gm-ic" style="background:'+m[2]+';color:'+m[3]+'"><i class="fa-solid '+m[1]+'"></i></div><div class="gm-tx"><b>'+g(m[4])+'</b><span>'+E(sub)+'</span></div><i class="fa-solid fa-chevron-right gm-chev"></i></div>'}).join("")}
+
+/* ---------------- PRO OVERLAY PAGES ---------------- */
+var CUR="",rateStar=0,unsubTk=null;
+function shell(title,body){var el=$("gmPro");if(!el){el=document.createElement("div");el.id="gmPro";document.body.appendChild(el)}
+ el.innerHTML='<div class="hd"><button type="button" class="gm-back" onclick="gmPro.close()" aria-label="Back"><i class="fa-solid fa-chevron-left"></i></button><h2>'+E(title)+'</h2></div><div class="bd" id="gmProBd">'+body+'</div>';el.classList.add("on")}
+function sw(k,on,t,s){return'<div class="gm-row"><div><b>'+g(t)+'</b><span class="s">'+g(s)+'</span></div><button type="button" class="gm-sw '+(on?"on":"")+'" onclick="gmPro.tog(\''+k+'\')"></button></div>'}
+function page(p){CUR=p;var h="",t=g(p);
+ if(p==="earn"){var st=stats(),gl=goal(),tab=window.__gmTab||"week",cur=st[tab==="all"?"all":tab];
+  var nx=new Date();nx.setHours(0,0,0,0);var add=(3-nx.getDay()+7)%7;if(add===0&&new Date().getHours()>=12)add=7;nx=new Date(nx.getTime()+add*864e5);
+  var mx=Math.max.apply(null,st.days.map(function(d){return d.amt}).concat([1]));
+  h='<div class="gm-pcard gm-hero"><div class="s">'+g(tab)+'</div><div class="big">'+money(cur.amt)+'</div><div class="s">'+cur.n+' '+g("orders")+' · '+g("tips")+' '+money(cur.tips)+'</div><div class="pill"><i class="fa-solid fa-calendar-check"></i> '+g("payout")+': '+nx.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"})+'</div></div>'+
+  '<div class="gm-seg">'+["today","week","month","all"].map(function(k){return'<button type="button" class="'+(tab===k?"on":"")+'" onclick="gmPro.tab(\''+k+'\')">'+g(k)+'</button>'}).join("")+'</div>'+
+  '<div class="gm-grid"><div><b>'+cur.n+'</b><span>'+g("orders")+'</span></div><div><b>'+money(cur.tips)+'</b><span>'+g("tips")+'</span></div><div><b>'+money(cur.n?cur.amt/cur.n:0)+'</b><span>'+g("avg")+'</span></div><div><b>'+st.streak+' '+g("days")+'</b><span>🔥 '+g("streak")+'</span></div></div>'+
+  '<div class="gm-pcard"><h3>'+g("week")+'</h3><div class="gm-chart">'+st.days.map(function(d){return'<div>'+(d.amt?'<em>'+Math.round(d.amt)+'</em>':'')+'<i style="height:'+Math.max(3,Math.round(d.amt/mx*88))+'px"></i><span>'+d.d.toLocaleDateString("en-IN",{weekday:"narrow"})+'</span></div>'}).join("")+'</div></div>'+
+  '<div class="gm-pcard"><h3>'+g("perDay")+'</h3><div style="display:flex;gap:10px;align-items:center"><button type="button" class="gm-pbtn w" style="width:52px;margin:0" onclick="gmPro.goal(-1)">−</button><div style="flex:1;text-align:center;font-size:24px;font-weight:900">'+gl+'</div><button type="button" class="gm-pbtn w" style="width:52px;margin:0" onclick="gmPro.goal(1)">+</button></div></div>'+
+  '<div class="gm-pcard" id="gmAdj"><div class="gm-row"><div><b>'+g("adj")+'</b><span class="s">'+g("payoutS")+'</span></div><b id="gmAdjV">...</b></div></div>'+
+  '<div class="gm-pcard"><h3>'+g("recent")+'</h3>'+(st.all.list.length?st.all.list.slice().sort(function(a,b){return Number(b.deliveredAt||0)-Number(a.deliveredAt||0)}).slice(0,10).map(function(o){return'<div class="gm-row"><div><b>#'+E(o.orderId||o._key)+'</b><span class="s">'+(o.deliveredAt?new Date(Number(o.deliveredAt)).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}):"")+(tipOf(o)?" · "+g("tips")+" "+money(tipOf(o)):"")+'</span></div><b style="color:#16a34a">+'+money(amt(o))+'</b></div>'}).join(""):'<p>'+g("none")+'</p>')+'</div>'+
+  '<button type="button" class="gm-pbtn w" onclick="gmPro.shareSum()"><i class="fa-solid fa-share-nodes"></i> '+g("share")+'</button>';
+  shell(t,h);try{db().ref("delivery_partners/"+key()+"/earnings/adjustTotal").once("value").then(function(s){var v=Number(s.val()||0),e=$("gmAdjV");if(e){e.textContent=(v<0?"-":"+")+money(Math.abs(v));e.style.color=v<0?"#dc2626":"#16a34a"}}).catch(function(){})}catch(e){}return}
+ if(p==="appear"){var m=themeMode();
+  h='<div class="gm-pcard"><h3>'+g("themeT")+'</h3><div class="gm-theme3">'+[["light","l","tl"],["dark","d","td"],["system","s","ts"]].map(function(x){return'<button type="button" class="'+(m===x[0]?"on":"")+'" onclick="gmPro.theme(\''+x[0]+'\')"><div class="pv '+x[1]+'"></div>'+g(x[2])+'</button>'}).join("")+'</div><p style="margin-top:10px;font-size:12px">'+g("themeNote")+'</p></div>'+
+  '<div class="gm-pcard"><h3>'+g("langT")+'</h3><div class="gm-theme3" style="grid-template-columns:1fr 1fr"><button type="button" class="'+(lang()==="hi"?"on":"")+'" onclick="gmPro.lang(\'hi\')">हिन्दी</button><button type="button" class="'+(lang()==="en"?"on":"")+'" onclick="gmPro.lang(\'en\')">English</button></div></div>';shell(t,h);return}
+ if(p==="set"){h='<div class="gm-pcard">'+sw("gmSnd",ls("gmSnd")!=="0","snd","sndS")+sw("gmVib",ls("gmVib")!=="0","vib","vibS")+sw("gmVoice",ls("gmVoice")==="1","voice","voiceS")+sw("gmAwake",ls("gmAwake")==="1","awake","awakeS")+sw("gmLite",ls("gmLite")==="1","lite","liteS")+'</div>';shell(t,h);return}
+ if(p==="safe"){var ec=ls("gmEC")||"";
+  h='<div class="gm-pcard" style="text-align:center"><button type="button" class="gm-sos" onclick="gmPro.sosAsk()">SOS<small>'+g("sosS")+'</small></button><button type="button" class="gm-pbtn r" onclick="location.href=\'tel:112\'"><i class="fa-solid fa-phone"></i> '+g("call112")+'</button><button type="button" class="gm-pbtn w" onclick="gmPro.shareLoc()"><i class="fa-solid fa-location-arrow"></i> '+g("shareLoc")+'</button><div id="gmSupBtn"></div></div>'+
+  '<div class="gm-pcard"><h3>'+g("ecT")+'</h3><input class="gm-in" id="gmEC" inputmode="tel" maxlength="12" placeholder="'+g("ecPh")+'" value="'+E(ec)+'"><button type="button" class="gm-pbtn" onclick="gmPro.saveEC()">'+g("ecSave")+'</button>'+(ec?'<button type="button" class="gm-pbtn w" onclick="location.href=\'tel:'+E(ec)+'\'"><i class="fa-solid fa-phone"></i> '+g("ecCall")+'</button>':'')+'</div>'+
+  '<div class="gm-pcard"><h3>'+g("tipsT")+'</h3>'+["t1","t2","t3","t4","t5"].map(function(k){return'<div class="gm-row"><span style="flex:1;font-size:13.5px">'+g(k)+'</span></div>'}).join("")+'</div>';shell(t,h);
+  try{db().ref("settings/supportPhone").once("value").then(function(s){var v=String(s.val()||"").replace(/[^0-9+]/g,""),b=$("gmSupBtn");if(v&&b)b.innerHTML='<button type="button" class="gm-pbtn w" onclick="location.href=\'tel:'+v+'\'"><i class="fa-solid fa-headset"></i> '+g("callSup")+'</button>'}).catch(function(){})}catch(e){}return}
+ if(p==="help"){h='<div class="gm-pcard gm-faq"><h3>'+g("faqT")+'</h3>'+[1,2,3,4,5,6,7,8].map(function(i){return'<details><summary>'+g("f"+i+"q")+'</summary><p>'+g("f"+i+"a")+'</p></details>'}).join("")+'</div>'+
+  '<div class="gm-pcard"><h3>'+g("msgT")+'</h3><textarea class="gm-in" id="gmHelpTx" rows="4" placeholder="'+g("msgPh")+'"></textarea><button type="button" class="gm-pbtn" onclick="gmPro.sendHelp()">'+g("send")+'</button></div><div class="gm-pcard"><h3>'+g("myT")+'</h3><div id="gmTkts"><p>...</p></div></div>';shell(t,h);
+  try{var ref=db().ref("delivery_help/"+key());ref.limitToLast(20).once("value").then(function(s){var v=s.val()||{},ks=Object.keys(v).sort().reverse(),b=$("gmTkts");if(!b)return;b.innerHTML=ks.length?ks.map(function(k){var x=v[k];return'<div class="gm-tkt">'+E(x.text||"")+'<div style="font-size:11px;color:#7b828d;margin-top:4px">'+new Date(x.at||0).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})+'</div>'+(x.reply?'<div class="rp"><b>'+g("reply")+':</b> '+E(x.reply)+'</div>':'')+'</div>'}).join(""):'<p>'+g("noMsg")+'</p>'}).catch(function(){var b=$("gmTkts");if(b)b.innerHTML='<p>'+g("netErr")+'</p>'})}catch(e){}return}
+ if(p==="rate"){rateStar=0;h='<div class="gm-pcard" style="text-align:center"><h3>'+g("rateT")+'</h3><div class="gm-stars2" id="gmStars2">'+[1,2,3,4,5].map(function(i){return'<button type="button" onclick="gmPro.star('+i+')">★</button>'}).join("")+'</div><textarea class="gm-in" id="gmRateTx" rows="3" placeholder="'+g("ratePh")+'"></textarea><button type="button" class="gm-pbtn" onclick="gmPro.sendRate()">'+g("rateSend")+'</button></div><button type="button" class="gm-pbtn w" onclick="gmPro.shareApp()"><i class="fa-solid fa-share-nodes"></i> '+g("shareApp")+'</button>';shell(t,h);return}
+ if(p==="priv"){h='<div class="gm-pcard"><h3>'+g("priv").split(" & ")[0]+'</h3><p>'+g("privB")+'</p></div><div class="gm-pcard"><h3>Terms</h3><p>'+g("termB")+'</p></div>';shell(t,h);return}
+ if(p==="about"){var em=ls("gmAuthEmail")||"";h='<div class="gm-pcard" style="text-align:center"><div style="width:72px;height:72px;border-radius:22px;background:linear-gradient(135deg,#16a34a,#14532d);color:#fff;font-size:32px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px"><i class="fa-solid fa-motorcycle"></i></div><b style="font-size:18px">GoMandii Delivery</b><p style="margin-top:4px">'+g("ver")+' 2.0</p></div><div class="gm-pcard"><div class="gm-row"><b>'+g("pid")+'</b><span class="s" style="word-break:break-all;text-align:right">'+E(MY_ID)+'</span></div><div class="gm-row"><b>'+g("em")+'</b><span class="s">'+E(em)+'</span></div></div>';shell(t,h);return}}
+function close(){var el=$("gmPro");if(el)el.classList.remove("on");CUR=""}
+function sosModal(show){var m=$("gmSosModal");if(!m){m=document.createElement("div");m.id="gmSosModal";document.body.appendChild(m)}
+ if(!show){m.classList.remove("on");return}
+ m.innerHTML='<div class="bx"><div style="font-size:38px">🆘</div><h3 style="margin:6px 0">'+g("sosAsk")+'</h3><p style="font-size:14px;color:#6b7280;margin:0 0 12px">'+g("sosAskP")+'</p><button type="button" class="gm-pbtn r" onclick="gmPro.sos()">'+g("sosSend")+'</button><button type="button" class="gm-pbtn w" onclick="location.href=\'tel:112\'">'+g("call112")+'</button><button type="button" class="gm-pbtn w" style="border-color:#cbd5e1;color:#64748b" onclick="gmPro.sosClose()">'+g("cancel")+'</button></div>';m.classList.add("on")}
+function mapsLink(p){return"https://maps.google.com/?q="+p.lat.toFixed(6)+","+p.lng.toFixed(6)}
+var API=window.gmPro={
+ go:function(p){page(p)},close:close,
+ toggle:function(){setOnline(!isOnline())},
+ ai:function(){var s=$("gmHomeStrip");if(s&&s._f)s._f()},
+ tab:function(k){window.__gmTab=k;page("earn")},
+ goal:function(d){var v=Math.max(1,Math.min(99,goal()+d));ls("gmGoal",String(v));page("earn");paintHome()},
+ theme:function(m){ls("gmTheme",m);applyTheme();page("appear");paintMore();paintHome()},
+ lang:function(l){try{if(window.gmAuth&&gmAuth.lang){gmAuth.lang(l);gmAuth.closeMe()}else ls("gmLang",l)}catch(e){ls("gmLang",l)}ls("gmLang",l);repaint();page("appear")},
+ tog:function(k){var def=(k==="gmSnd"||k==="gmVib");var cur=def?ls(k)!=="0":ls(k)==="1";ls(k,def?(cur?"0":"1"):(cur?"0":"1"));if(k==="gmLite")applyLite();if(k==="gmAwake")wake();if(k==="gmSnd"&&!cur)beep();if(k==="gmVib"&&!cur){try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}page("set")},
+ sosAsk:function(){sosModal(true)},sosClose:function(){sosModal(false)},
+ sos:function(){sosModal(false);getPos(function(p){var rec={partnerId:MY_ID,name:nm(),phone:ls("gomandi_test_partner_phone")||"",at:Date.now(),status:"open"};if(p){rec.lat=p.lat;rec.lng=p.lng;rec.map=mapsLink(p)}
+  try{var o=ordersArray().find(function(x){return x.delivery&&x.delivery.riderId===MY_ID&&!isDeliveredStatus(x)&&!isCancelledStatus(x)});if(o)rec.orderId=o.orderId||o._key}catch(e){}
+  try{db().ref("delivery_sos").push(rec).then(function(){toast(g("sent"))}).catch(function(){toast(g("sentF"))})}catch(e){toast(g("sentF"))}},15000)},
+ shareLoc:function(){getPos(function(p){if(!p){toast(g("locNo"));return}var tx="GoMandii Delivery - "+nm()+" "+mapsLink(p);if(navigator.share){navigator.share({text:tx}).catch(function(){})}else{try{navigator.clipboard.writeText(tx);toast(g("copied"))}catch(e){prompt("",tx)}}},30000)},
+ saveEC:function(){var v=($("gmEC").value||"").replace(/[^0-9+]/g,"");if(v.length<10){toast(lang()==="en"?"Enter a valid number":"Sahi number daalo");return}ls("gmEC",v);try{db().ref("delivery_partners/"+key()+"/emergencyContact").set(v).catch(function(){})}catch(e){}toast(g("saved"));page("safe")},
+ sendHelp:function(){var tx=($("gmHelpTx").value||"").trim();if(tx.length<3)return;var rec={text:tx,at:Date.now(),partnerId:MY_ID,name:nm(),phone:ls("gomandi_test_partner_phone")||"",status:"open"};
+  try{db().ref("delivery_help/"+key()).push(rec).then(function(){toast(g("sentM"));page("help")}).catch(function(){toast(g("netErr"))})}catch(e){toast(g("netErr"))}},
+ star:function(i){rateStar=i;var b=document.querySelectorAll("#gmStars2 button");for(var k=0;k<b.length;k++)b[k].classList.toggle("on",k<i)},
+ sendRate:function(){if(!rateStar){toast(g("rateT"));return}try{db().ref("delivery_app_feedback/"+key()).set({stars:rateStar,text:($("gmRateTx").value||"").trim(),at:Date.now(),name:nm()}).then(function(){toast(g("thanks"));close()}).catch(function(){toast(g("netErr"))})}catch(e){toast(g("netErr"))}},
+ shareApp:function(){var u=location.origin+location.pathname,tx=g("shareTx")+" "+u;if(navigator.share){navigator.share({text:tx,url:u}).catch(function(){})}else{try{navigator.clipboard.writeText(tx);toast(g("copied"))}catch(e){prompt("",tx)}}},
+ shareSum:function(){var s=stats(),tx="GoMandii Delivery - "+nm()+"\n"+g("today")+": "+money(s.today.amt)+" ("+s.today.n+")\n"+g("week")+": "+money(s.week.amt)+" ("+s.week.n+")\n"+g("month")+": "+money(s.month.amt)+" ("+s.month.n+")";if(navigator.share){navigator.share({text:tx}).catch(function(){})}else{try{navigator.clipboard.writeText(tx);toast(g("copied"))}catch(e){prompt("",tx)}}}
+};
+/* keep screen awake (optional) */
+var WL=null;function wake(){try{if(ls("gmAwake")==="1"&&"wakeLock" in navigator&&!document.hidden){navigator.wakeLock.request("screen").then(function(l){WL=l}).catch(function(){})}else if(WL){WL.release();WL=null}}catch(e){}}
+document.addEventListener("visibilitychange",function(){if(!document.hidden){wake();paintHome()}});
+function repaint(){var s=$("gmHomeStrip");if(s)s.removeAttribute("data-s");var c=$("gmProCard");if(c)c.removeAttribute("data-s");paintHome();paintMore();decorate();paintWho();if(CUR&&$("gmPro")&&$("gmPro").classList.contains("on"))page(CUR)}
+/* language switch from the old Me page also refreshes this pack */
+(function(){var ga=window.gmAuth;if(ga&&typeof ga.lang==="function"){var o=ga.lang;ga.lang=function(l){var r=o.apply(this,arguments);setTimeout(repaint,0);return r}}})();
+/* start */
+applyTheme();applyLite();wake();paintWho();paintHome();paintMore();
+setInterval(function(){try{paintHome();paintMore();paintWho()}catch(e){}},5000);
+})();</script>
 </body>
 </html>
