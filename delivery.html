@@ -1995,9 +1995,10 @@ setInterval(function(){try{if(!ORDERS_LOADED)return;var cur=availKeys();if(seen=
   var km1=null;try{var l=customerLoc(o);if(l&&POS)km1=km(POS,l).toFixed(1)}catch(e){}
   ring({orderId:o.orderId||k,key:k,addr:customerAddress(o),earn:amt(o),km:km1})});
  toast("\uD83D\uDD14 "+(lang()==="en"?"New order received":"Naya order aaya"))}catch(e){}},2000);
-/* native APK bridge (when the Delivery APK is built): same GMNative as the Admin app */
-(function(){if(!window.GMNative)return;var n=0,t=setInterval(function(){var tk="";try{tk=GMNative.getToken()}catch(x){}
- if(tk){clearInterval(t);try{db().ref("delivery_partners/"+key()+"/pushToken").set({token:tk,ts:Date.now(),native:1})}catch(x){}}else if(++n>40)clearInterval(t)},1500)})();
+/* native APK bridge: same GMNative as the Admin app. The phone's FCM token is saved for the server (delivery_ui/pushTokens) */
+(function(){if(!window.GMNative)return;function reg(){var tk="";try{tk=GMNative.getToken()}catch(x){}if(!tk)return;var id="";try{id=MY_ID}catch(x){}if(!id)return;var h=hash(tk),sig=h+"|"+id;if(ls("gmPushSig")===sig)return;
+ try{db().ref("delivery_ui/pushTokens/"+h).set(Object.assign(pushRec(tk),{native:1})).then(function(){ls("gmPushH",h);ls("gmPushSig",sig)}).catch(function(){})}catch(x){}}
+ setInterval(reg,8000);setTimeout(reg,3000)})();
 
 /* ---------------- WEATHER (free, no key) ---------------- */
 var WX=null,wxAt=0;
