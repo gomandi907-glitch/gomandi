@@ -52,9 +52,10 @@ module.exports = async (req, res) => {
     let id, title, text, data = {};
 
     if (body.test) {
-      const last = await rtdb(tok, 'GET', 'push_log/_test');
+      const lk = body.riderTest ? 'push_log/_test_r_' + String(body.riderTest).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) : 'push_log/_test';
+      const last = await rtdb(tok, 'GET', lk);
       if (last && Date.now() - last < 15000) return res.status(200).json({ ok: true, skipped: 'wait' });
-      await rtdb(tok, 'PUT', 'push_log/_test', Date.now());
+      await rtdb(tok, 'PUT', lk, Date.now());
       id = 'TEST'; title = '🔔 Test alert'; text = 'GoMandi order alert chal raha hai ✓'; data = { total: '0', name: 'Test', n: '0' };
     } else {
       id = String(body.orderId || '');
@@ -74,23 +75,43 @@ module.exports = async (req, res) => {
       data = { total: String(total), name: String(order.receiverName || order.customerName || 'Customer'), n: String(items.length) };
     }
 
-    const tokens = (await rtdb(tok, 'GET', 'admin_ui/pushTokens')) || {};
-    let sent = 0, dead = 0;
+    // Admin phones (unchanged behaviour). A rider-only test skips the admins.
+    const onlyRider = body.test && body.riderTest ? String(body.riderTest) : '';
+    const tokens = onlyRider ? {} : ((await rtdb(tok, 'GET', 'admin_ui/pushTokens')) || {});
+    // Delivery partner phones (new): delivery_ui/pushTokens. Riders who switched Offline are skipped.
+    const rtokens = (body.test && !onlyRider) ? {} : ((await rtdb(tok, 'GET', 'delivery_ui/pushTokens')) || {});
+    let sent = 0, dead = 0, rsent = 0, rdead = 0;
+    const post = (token, payload) => fetch('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: {
+        token,
+        data: payload,
+        android: { priority: 'HIGH', ttl: '120s' },
+        webpush: { headers: { Urgency: 'high', TTL: '120' } }
+      } })
+    });
     await Promise.all(Object.keys(tokens).map(async (k) => {
       const t = tokens[k] || {}; if (!t.token) return;
-      const r = await fetch('https://fcm.googleapis.com/v1/projects/' + sa.project_id + '/messages:send', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: {
-          token: t.token,
-          data: Object.assign({ type: 'order', orderId: id, title, body: text, url: t.url || '' }, data),
-          android: { priority: 'HIGH', ttl: '120s' },
-          webpush: { headers: { Urgency: 'high', TTL: '120' } }
-        } })
-      });
+      const r = await post(t.token, Object.assign({ type: 'order', orderId: id, title, body: text, url: t.url || '' }, data));
       if (r.ok) sent++;
       else { const j = await r.json().catch(() => ({})); const s = JSON.stringify(j); if (/UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/.test(s)) { dead++; await rtdb(tok, 'DELETE', 'admin_ui/pushTokens/' + k); } }
     }));
-    return res.status(200).json({ ok: true, sent, dead, devices: Object.keys(tokens).length });
+    let rtitle = title, rtext = text;
+    if (!body.test) {
+      const o = await rtdb(tok, 'GET', 'orders/' + id) || {};
+      const addr = String(o.deliveryAddress || o.address || o.customerAddress || '').replace(/\s+/g, ' ').slice(0, 60);
+      rtitle = '🛵 NAYA DELIVERY ORDER #' + id;
+      rtext = (addr ? addr + ' • ' : '') + '₹' + Math.round(Number(data.total) || 0) + ' • ' + (data.n || 0) + ' items';
+    } else { rtitle = '🔔 Test alert (Delivery)'; rtext = 'GoMandii Delivery alert chal raha hai ✓'; }
+    await Promise.all(Object.keys(rtokens).map(async (k) => {
+      const t = rtokens[k] || {}; if (!t.token) return;
+      if (onlyRider && t.partnerId !== onlyRider) return;
+      if (!onlyRider && t.online === false) return;
+      const r = await post(t.token, Object.assign({ type: 'order', app: 'delivery', orderId: id, title: rtitle, body: rtext, url: t.url || '' }, data));
+      if (r.ok) rsent++;
+      else { const j = await r.json().catch(() => ({})); const s = JSON.stringify(j); if (/UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/.test(s)) { rdead++; await rtdb(tok, 'DELETE', 'delivery_ui/pushTokens/' + k); } }
+    }));
+    return res.status(200).json({ ok: true, sent, dead, devices: Object.keys(tokens).length, riders: rsent, ridersDead: rdead, riderDevices: Object.keys(rtokens).length });
   } catch (e) {
     return res.status(500).json({ ok: false, error: String(e && e.message || e).slice(0, 200) });
   }
