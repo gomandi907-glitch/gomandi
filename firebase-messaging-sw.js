@@ -1,4 +1,4 @@
-/* GoMandi admin push service worker. Keep this file next to admin.html (same folder, https). */
+/* GoMandi push service worker (Admin + Delivery). Admin and Delivery use different scopes; delivery messages carry app:'delivery'. Keep this file next to admin.html (same folder, https). */
 importScripts('https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js', 'https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js');
 firebase.initializeApp({
   apiKey: 'AIzaSyC6Lr5tFasxTiOKQCAg9k2aEyf9-oiIGnk',
@@ -18,7 +18,7 @@ self.addEventListener('push', function (e) {
   e.waitUntil((async function () {
     try {
       var cl = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      cl.forEach(function (c) { c.postMessage({ type: 'gm-order', orderId: d.orderId, name: d.name, total: d.total, n: d.n }); });
+      cl.forEach(function (c) { c.postMessage({ type: d.app === 'delivery' ? 'gm-delivery-order' : 'gm-order', orderId: d.orderId, name: d.name, total: d.total, n: d.n, body: d.body }); });
     } catch (x) {}
     await self.registration.showNotification(title, {
       body: d.body || '',
