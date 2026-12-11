@@ -7631,5 +7631,40 @@ function watch(){
 }
 try{obs=new MutationObserver(apply);watch();setInterval(watch,3000);apply()}catch(e){}
 })();</script>
+<script id="gm-user-push-v1">/* GoMandii customer app: push notification opt-in + token save (additive; never touches orders/cart). */
+(function(){"use strict";
+if(window.__gmUserPush)return;window.__gmUserPush=true;
+var LS=function(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+var BASE=/^https?:$/.test(location.protocol)?"":"https://gomandi-pearl.vercel.app";
+function post(tok,native){
+ var uid="";try{var u=firebase.auth().currentUser;if(u)uid=u.uid||""}catch(e){}
+ return fetch(BASE+"/api/push-register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:tok,native:native?1:0,uid:uid,ua:navigator.userAgent})}).then(function(r){return r.json()}).then(function(j){if(j&&j.ok){LS("gmUPush",tok.slice(-24)+"|"+Date.now())}return j}).catch(function(){})}
+function fresh(tok){var v=(LS("gmUPush")||"").split("|");return v[0]===tok.slice(-24)&&Date.now()-Number(v[1]||0)<86400000}
+function nativeTok(){try{if(window.GMNative&&typeof GMNative.getToken==="function"){var t=GMNative.getToken();if(t&&String(t).length>50)return String(t)}}catch(e){}return ""}
+function loadMsg(){return new Promise(function(res,rej){if(window.firebase&&firebase.messaging)return res();var s=document.createElement("script");s.src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js";s.onload=res;s.onerror=function(){rej(new Error("load"))};document.head.appendChild(s)})}
+function vapid(){return firebase.database().ref("app_settings/webPushVapid").once("value").then(function(s){return String(s.val()||"").trim()})}
+function webReg(){
+ return loadMsg().then(vapid).then(function(v){if(!v)return;
+  return navigator.serviceWorker.register("firebase-messaging-sw.js",{scope:"./gm-user-push/"}).then(function(reg){
+   return (reg.active?Promise.resolve():new Promise(function(r){var w=reg.installing||reg.waiting;if(!w)return r();w.addEventListener("statechange",function(){if(w.state==="activated")r()});setTimeout(r,8000)})).then(function(){
+    return firebase.messaging().getToken({vapidKey:v,serviceWorkerRegistration:reg})})}).then(function(tk){if(tk&&!fresh(tk))return post(tk,false)})}).catch(function(){})}
+function banner(){
+ if(document.getElementById("gmPushAsk"))return;
+ var d=document.createElement("div");d.id="gmPushAsk";
+ d.style.cssText="position:fixed;left:12px;right:12px;bottom:78px;z-index:99998;background:#fff;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.22);padding:14px;font-family:inherit;display:flex;gap:12px;align-items:center";
+ d.innerHTML='<div style="font-size:26px">🔔</div><div style="flex:1;min-width:0"><div style="font-weight:800;font-size:15px;color:#1c1c1c">Offers aur order updates</div><div style="font-size:12.5px;color:#6b7280;margin-top:2px">Naye offers aur order ki khabar sabse pehle paao.</div></div><div style="display:flex;flex-direction:column;gap:6px"><button type="button" id="gmPushYes" style="border:0;background:#0c831f;color:#fff;font-weight:800;border-radius:10px;padding:8px 12px;font-size:13px">Chalu karo</button><button type="button" id="gmPushNo" style="border:0;background:transparent;color:#6b7280;font-size:12px;padding:2px">Baad me</button></div>';
+ document.body.appendChild(d);
+ document.getElementById("gmPushNo").onclick=function(){LS("gmPushNo",String(Date.now()));d.remove()};
+ document.getElementById("gmPushYes").onclick=function(){d.remove();try{Notification.requestPermission().then(function(p){if(p==="granted")webReg();else LS("gmPushNo",String(Date.now()))})}catch(e){}}}
+function start(){
+ var nt=nativeTok();if(nt){if(!fresh(nt))post(nt,true);return}
+ if(!("serviceWorker" in navigator)||!("Notification" in window)||!("PushManager" in window))return;
+ if(Notification.permission==="granted"){webReg();return}
+ if(Notification.permission==="denied")return;
+ var no=Number(LS("gmPushNo")||0);if(no&&Date.now()-no<7*86400000)return;
+ setTimeout(banner,12000)}
+if(document.readyState==="complete")setTimeout(start,4000);else window.addEventListener("load",function(){setTimeout(start,4000)});
+})();
+</script>
 </body>
 </html>

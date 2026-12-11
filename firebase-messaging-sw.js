@@ -13,6 +13,18 @@ self.addEventListener('push', function (e) {
   var p = {};
   try { p = e.data ? e.data.json() : {}; } catch (x) { return; }
   var d = p.data || {};
+  if (d.type === 'promo') {
+    /* Customer offer / announcement push (sent from Admin > Push Notification). Shown like a normal app notification. */
+    e.waitUntil(self.registration.showNotification(d.title || 'GoMandii', {
+      body: d.body || '',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      image: d.image || undefined,
+      tag: 'gm-promo-' + (d.pid || Date.now()),
+      data: { url: d.url || '/', promo: 1 }
+    }));
+    return;
+  }
   if (!d.orderId && !d.title) return;
   var title = d.title || '🛒 NAYA ORDER';
   e.waitUntil((async function () {
@@ -35,6 +47,14 @@ self.addEventListener('push', function (e) {
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   var url = (e.notification.data && e.notification.data.url) || '';
+  if (e.notification.data && e.notification.data.promo) {
+    var pu = url || '/';
+    e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cl) {
+      for (var j = 0; j < cl.length; j++) { if ('focus' in cl[j]) { try { if (cl[j].navigate && pu) cl[j].navigate(pu); } catch (x) {} return cl[j].focus(); } }
+      if (self.clients.openWindow) return self.clients.openWindow(pu);
+    }));
+    return;
+  }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cl) {
     for (var i = 0; i < cl.length; i++) { if ('focus' in cl[i]) return cl[i].focus(); }
     if (url && self.clients.openWindow) return self.clients.openWindow(url);
