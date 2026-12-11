@@ -1683,7 +1683,7 @@ function persistDoc(k,d){var u={};u[k]=d;u.updatedAt=Date.now();var f={};f["has"
  firebase.database().ref("delivery_partner_docs/"+fk()).update(u).then(function(){return firebase.database().ref("delivery_partners/"+fk()).update(f)}).catch(function(){toast("Photo save nahi hui, dobara try karo")})}
 function openOnb(){var p=P||{};S.step=!p.hasAadhar?0:!p.hasPan?1:!p.hasSelfie?2:3;show("gmOnb");renderOnb()}
 function renderOnb(){var el=$("gmOnb");if(!el)return;var st=S.step,h='<div class="gm-wrap"><div class="gm-top">'+(st>0?'<button class="gm-back" onclick="gmAuth.back()">‹</button>':'')+'<div><div style="font-size:12px;color:#64748b">'+(st+1)+' / 4</div><h2>'+t(["s1","s2","s3","s4"][st])+'</h2></div></div><div class="gm-steps">'+[0,1,2,3].map(function(i){return'<i class="'+(i<=st?"on":"")+'"></i>'}).join("")+'</div>';
- if(st<3){var k=KINDS[st],K=(S.kyc||(S.kyc={}))[k],has=!!(P&&P["has"+k.charAt(0).toUpperCase()+k.slice(1)]),img=S.docs[k],tip=st===2?"Seedha camera dekho. Chehra oval ke andar rakho aur 3 second hilo mat.":"Card ko border ke andar rakho. Border hara hoga to 3 second hold karo, photo apne aap lag jayegi.";
+ if(st<3){var k=KINDS[st],K=(S.kyc||(S.kyc={}))[k],has=!!(P&&P["has"+k.charAt(0).toUpperCase()+k.slice(1)]),img=S.docs[k],tip=st===2?"Seedha camera dekho. Chehra oval ke andar rakho aur 3 second hilo mat.":"Card ko border ke andar rakho aur neeche hare button se photo lo. Details apne aap padh li jayengi.";
   h+='<div class="gm-card2">'+(S.scanErr?'<div style="background:#fee2e2;color:#991b1b;border-radius:12px;padding:12px;margin-bottom:12px;font-weight:700">\u274C '+E(S.scanErr)+'</div>':'');
   if(!K&&!has&&!S.warmed&&window.gmCam){S.warmed=1;setTimeout(function(){try{gmCam.warm()}catch(e){}},700)}
   if(!K&&!has){h+='<p style="margin:0 0 12px;color:#475569">'+E(tip)+'</p><div class="gm-photo"><i class="fa-solid fa-camera" style="font-size:34px"></i></div><button class="gm-btn g" onclick="gmAuth.scan(\''+k+'\')"><i class="fa-solid fa-camera"></i> '+(st===2?"Live selfie lo":"Camera se scan karo")+'</button>'+(S.camFail?'<button class="gm-btn w" style="margin-top:8px" onclick="gmAuth.gal(\''+k+'\')">Camera nahi khul raha? Gallery se bhejo (admin check karega)</button>':'')+'<div class="gm-chk">Gallery se upload allowed nahi hai. Sirf live camera.</div>'}
@@ -2362,28 +2362,20 @@ function openCam(facing,title){css();var o=document.createElement("div");o.id="g
 function mapRect(v,W,H,fx,fy,fw,fh){var vw=v.videoWidth,vh=v.videoHeight,sc=Math.max(W/vw,H/vh),ox=(vw*sc-W)/2,oy=(vh*sc-H)/2;return{x:Math.max(0,(fx+ox)/sc),y:Math.max(0,(fy+oy)/sc),w:Math.min(vw,fw/sc),h:Math.min(vh,fh/sc)}}
 function crop(v,r,maxW,pad){var p=pad||0,x=Math.max(0,r.x-r.w*p),y=Math.max(0,r.y-r.h*p),w=Math.min(v.videoWidth-x,r.w*(1+2*p)),h=Math.min(v.videoHeight-y,r.h*(1+2*p)),s=Math.min(1,maxW/w),c=document.createElement("canvas");c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));c.getContext("2d").drawImage(v,x,y,w,h,0,0,c.width,c.height);return c}
 
-/* ---------- scan a card (aadhar | pan) ---------- */
+/* ---------- scan a card (aadhar | pan): camera -> user taps photo -> read details ---------- */
 function scanCard(kind){var T=kind==="aadhar"?"Aadhaar card":"PAN card",parse=kind==="aadhar"?parseAadhaar:parsePan,mine=kind==="aadhar"?isAadhaar:isPan,other=kind==="aadhar"?isPan:isAadhaar,otherName=kind==="aadhar"?"PAN":"Aadhaar";
- return openCam("environment",T+" scan karo").then(function(C){return new Promise(function(resolve){
+ return openCam("environment",T+" ki photo lo").then(function(C){return new Promise(function(resolve){
   var W=window.innerWidth,H=window.innerHeight,fw=Math.min(W*.92,H*.52*1.586),fh=fw/1.586,fx=(W-fw)/2,fy=Math.max(90,(H-fh)/2-20);
   var fr=document.createElement("div");fr.className="frame";fr.style.cssText="left:"+fx+"px;top:"+fy+"px;width:"+fw+"px;height:"+fh+"px";C.o.appendChild(fr);
-  var tk=null,alive=true,t0=Date.now(),green=false,holdStart=0,ocrBusy=false,okAt=0,ocrDead=false,wrongN=0,manual=false,grabbing=false;
-  C.msg("Card ko border ke andar rakho");C.bot('');
-  var done=function(res){if(!alive)return;alive=false;clearInterval(loop);C.close();resolve(res)};
-  var wrongExit=function(){if(!alive)return;alive=false;clearInterval(loop);C.close();resolve({wrong:true,other:otherName})};
+  var alive=true,grabbing=false;
+  C.msg("Card ko border ke andar rakho, phir photo lo");
+  C.bot('<button type="button" id="gmShut" style="width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:#22c55e;padding:0;margin:0"></button><div style="font-size:12px;opacity:.85;margin-top:6px">Photo lo</div>');
+  var done=function(res){if(!alive)return;alive=false;C.close();resolve(res)};
   C.o.querySelector(".x").onclick=function(){done(null)};
-  setTimeout(function(){if(alive&&!grabbing){C.bot('<div style="font-size:13px;opacity:.85">Auto nahi ho raha?</div><button type="button" id="gmCamMan">Abhi photo lo (admin check karega)</button>');var b=C.o.querySelector("#gmCamMan");if(b)b.onclick=function(){manual=true;grab()}}},20000);
-  function setGreen(on){if(on===green)return;green=on;fr.classList.toggle("ok",on);if(on){tk=document.createElement("div");tk.className="tick";tk.style.top=(fy+fh/2-42)+"px";tk.textContent="✓";C.o.appendChild(tk)}else if(tk){tk.remove();tk=null}}
-  function heuristic(){var r=mapRect(C.v,W,H,fx,fy,fw,fh),c=crop(C.v,r,360,0),s=stats(c);var okB=s.mean>45&&s.mean<240,okS=s.lv>22,okE=s.edge>.025&&s.edge<.55&&s.sd>24;return{ok:okB&&okS&&okE,msg:!okB?(s.mean<=45?"Roshni kam hai":"Bahut chamak hai"):!okS?"Card hil raha hai ya dhundhla, saaf rakho":!okE?"Card poora border me rakho":""}}
-  function quickOcr(){if(ocrBusy||ocrDead||grabbing)return;ocrBusy=true;var r=mapRect(C.v,W,H,fx,fy,fw,fh),c=enhance(crop(C.v,r,760,0),760,true);ocr(c,true).then(function(tx){ocrBusy=false;if(!alive)return;var m=mine(tx),o=other(tx);if(m){wrongN=0;if(!okAt)okAt=Date.now()}else if(o){okAt=0;wrongN++;if(wrongN>=2)wrongExit()}else{okAt=0}}).catch(function(){ocrDead=true;ocrBusy=false})}
-  function grab(){if(grabbing||!alive)return;grabbing=true;var r=mapRect(C.v,W,H,fx,fy,fw,fh),full=crop(C.v,r,1700,.03);clearInterval(loop);C.bot("");var ld=document.createElement("div");ld.className="ld";ld.textContent="Card padha ja raha hai… ek second";C.o.appendChild(ld);
-   var img=full.toDataURL("image/jpeg",.85),res={img:img,auto:!manual,ocr:false,num:"",name:"",dob:"",yob:"",desc:null,faceFound:false};
+  function grab(){if(grabbing||!alive)return;grabbing=true;var r=mapRect(C.v,W,H,fx,fy,fw,fh),full=crop(C.v,r,1700,.03);C.bot("");C.msg("");var ld=document.createElement("div");ld.className="ld";ld.textContent="Card padha ja raha hai…";C.o.appendChild(ld);
+   var img=full.toDataURL("image/jpeg",.85),res={img:img,auto:true,ocr:false,num:"",name:"",dob:"",yob:"",desc:null,faceFound:false};
    ocr(enhance(full,1700),false).then(function(tx){var p=parse(tx);res.ocr=true;res.num=p.num;res.name=p.name;res.dob=p.dob;res.yob=p.yob||"";res.found=p.found;res.text=tx.slice(0,400);if(!mine(tx)&&other(tx)){res.wrong=true;res.other=otherName}}).catch(function(){}).then(function(){if(res.wrong)return;ld.textContent="Chehra match ke liye photo padhi ja rahi hai…";return loadFull().then(function(f){var cv=enhance(full,1400);return f.detectAllFaces(cv,new f.TinyFaceDetectorOptions({inputSize:608,scoreThreshold:.3})).withFaceLandmarks().withFaceDescriptors()}).then(function(ds){if(ds&&ds.length){ds.sort(function(a,b){return b.detection.box.area-a.detection.box.area});res.desc=Array.prototype.slice.call(ds[0].descriptor);res.faceFound=true}}).catch(function(){})}).then(function(){done(res)})}
-  var loop=setInterval(function(){if(!alive||grabbing){return}var h=heuristic();
-   if(!h.ok){holdStart=0;okAt=0;setGreen(false);C.msg(h.msg||"Card ko border ke andar rakho");return}
-   var ready=ocrDead?(Date.now()-t0>5000):!!okAt;
-   if(!ready){setGreen(false);holdStart=0;C.msg(ocrBusy?"Card pehchaan raha hai… hilao mat":"Card ko border me seedha rakho");quickOcr();return}
-   setGreen(true);if(!holdStart)holdStart=Date.now();C.msg("Card mil gaya – hilao mat");if(Date.now()-holdStart>=1400){grab()}},250);
+  C.o.querySelector("#gmShut").onclick=grab;
   warm()})})}
 
 /* ---------- scan a live face ---------- */
