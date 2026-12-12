@@ -12,7 +12,7 @@ module.exports = async (req, res) => {
     const tok = await accessToken(s);
     const h = hashTok(token);
     await rtdb(tok, 'PUT', 'user_ui/pushTokens/' + h, {
-      token, native: b.native ? 1 : 0, uid: String(b.uid || '').slice(0, 60), ts: Date.now(),
+      token, native: b.native ? 1 : 0, uid: String(b.uid || '').slice(0, 60), cid: String(b.cid || '').slice(0, 80), ts: Date.now(),
       ua: String(b.ua || '').slice(0, 90)
     });
     return res.status(200).json({ ok: true, id: h });
