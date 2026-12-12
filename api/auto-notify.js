@@ -14,10 +14,11 @@ const DEFAULT_CFG = {
   monthlyDays: 27,     // monthly ration pattern due
   minGapDays: 2,       // at most one auto message per customer in this many days
   ruleCooldownDays: 7, // same rule again only after this many days
-  slots: {
-    morning: { on: true, title: 'Good morning {name} ☀️', body: 'Subah ki taaza sabziyan, doodh aur rashan abhi order kijiye, ghar tak delivery.' },
-    evening: { on: true, title: 'Sham ka saman 🌆 {name}', body: 'Raat ke khane ke liye taaza sabzi aur rashan mangwa lijiye. Aaj ke offers dekhiye!' }
-  },
+  sched: [
+    { id: 's1', on: true, time: '06:00', kind: 'all', title: 'Good morning {name} ☀️', body: 'Subah ki taaza sabziyan, doodh aur rashan abhi order kijiye, ghar tak delivery.' },
+    { id: 's2', on: true, time: '10:00', kind: 'personal', title: '', body: '' },
+    { id: 's3', on: true, time: '17:30', kind: 'all', title: 'Sham ka saman 🌆 {name}', body: 'Raat ke khane ke liye taaza sabzi aur rashan mangwa lijiye. Aaj ke offers dekhiye!' }
+  ],
   rules: {
     new_user: { on: true, title: 'Namaste {name}! 👋', body: 'GoMandii par aaj taaza saman aaya hai. Pehla order karke dekhiye 🥬' },
     lapsed: { on: true, title: '{name}, aaj aapke liye saman hai 🛒', body: 'Aapka pasandida {item} aur taaza sabziyan taiyaar hain. Abhi order kijiye!' },
@@ -31,7 +32,18 @@ function mergeCfg(c) {
   for (const k of ['newUserDays', 'lapsedDays', 'winbackDays', 'monthlyDays', 'minGapDays', 'ruleCooldownDays']) { const v = Number(c[k]); if (v > 0 && v < 400) o[k] = v; }
   o.enabled = !!c.enabled;
   for (const r of Object.keys(o.rules)) { const x = (c.rules || {})[r]; if (x) { o.rules[r].on = x.on !== false; if (x.title) o.rules[r].title = String(x.title).slice(0, 80); if (x.body) o.rules[r].body = String(x.body).slice(0, 240); } }
-  for (const k of Object.keys(o.slots)) { const x = (c.slots || {})[k]; if (x) { o.slots[k].on = x.on !== false; if (x.title) o.slots[k].title = String(x.title).slice(0, 80); if (x.body) o.slots[k].body = String(x.body).slice(0, 240); } }
+  let src = Array.isArray(c.sched) ? c.sched : null;
+  if (!src) { // old format (morning/evening) -> keep the texts
+    src = o.sched.map((x) => { const old = x.id === 's1' ? (c.slots || {}).morning : x.id === 's3' ? (c.slots || {}).evening : null; return old ? Object.assign({}, x, { on: old.on !== false, title: old.title || x.title, body: old.body || x.body }) : x; });
+  }
+  const seen = {}; o.sched = [];
+  for (const x of src.slice(0, 12)) {
+    if (!x || typeof x !== 'object') continue;
+    let id = String(x.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 12).toLowerCase(); if (!id || seen[id]) id = 's' + Math.random().toString(36).slice(2, 8); seen[id] = 1;
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(x.time || '')); if (!m || +m[1] > 23 || +m[2] > 59) continue;
+    const kind = x.kind === 'personal' ? 'personal' : 'all';
+    o.sched.push({ id, on: x.on !== false, time: ('0' + m[1]).slice(-2) + ':' + m[2], kind, title: String(x.title || '').slice(0, 80), body: String(x.body || '').slice(0, 240) });
+  }
   return o;
 }
 async function isAdmin(idToken) {
@@ -120,7 +132,7 @@ async function plan(tok, cfg, now) {
 }
 
 // Morning / evening: one general message to every registered phone (personal rules run in the 10:00 "noon" slot).
-async function planSlot(tok, cfg, slot) {
+async function planSlot(tok, cfg, item) {
   const tokens = (await rtdb(tok, 'GET', 'user_ui/pushTokens')) || {};
   const users = (await rtdb(tok, 'GET', 'users')) || {};
   const groups = {};
@@ -130,91 +142,108 @@ async function planSlot(tok, cfg, slot) {
     const key = cid ? 'c_' + cid : 't_' + h;
     (groups[key] || (groups[key] = { key, cid, list: [] })).list.push({ h, token: t.token, native: !!t.native });
   }
-  const tpl = cfg.slots[slot];
+  const tpl = item;
   const out = Object.keys(groups).map((key) => {
     const g = groups[key]; const u = g.cid ? (users[g.cid] || {}) : {};
     const name = String(u.name || u.fullName || '').trim().split(/\s+/)[0] || '';
-    return { key, rule: slot, tokens: g.list, title: fill(tpl.title, { name }), body: fill(tpl.body, { name }) };
+    return { key, rule: 'all', tokens: g.list, title: fill(tpl.title, { name }), body: fill(tpl.body, { name }) };
   });
   return { out, total: out.length, state: {} };
+}
+
+const tmin = (t) => { const m = /^(\d+):(\d+)$/.exec(t); return m ? (+m[1]) * 60 + (+m[2]) : 0; };
+const istNow = (now) => { const d = new Date(now + 19800000); return { day: d.toISOString().slice(0, 10), mins: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
+
+// Send one scheduled item ("personal" = rule based, "all" = same text to every phone).
+async function execute(tok, s, cfg, item, by) {
+  const now = Date.now();
+  const personal = item.kind === 'personal';
+  const p = personal ? await plan(tok, cfg, now) : await planSlot(tok, cfg, item);
+  const bid = 'p' + now;
+  const surl = personal ? SITE : SITE + (SITE.indexOf('?') < 0 ? '?' : '&') + 'pb=' + bid;
+  // Phones get a data-only message: the app itself builds the notification (GoMandii logo, tap opens app).
+  const post = (t, native, m) => fetch('https://fcm.googleapis.com/v1/projects/' + s.project_id + '/messages:send', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: native
+      ? { token: t, data: m.data, android: { priority: 'HIGH', ttl: '86400s' } }
+      : { token: t, data: m.data, android: { priority: 'HIGH' }, webpush: { headers: { Urgency: 'high', TTL: '86400' } } } })
+  });
+  let sent = 0, dead = 0, fail = 0; const byRule = {};
+  const jobs = p.out;
+  for (let i = 0; i < jobs.length; i += 40) {
+    await Promise.all(jobs.slice(i, i + 40).map(async (j) => {
+      const m = { data: { type: 'promo', pid: 'a' + now, title: j.title, body: j.body, image: '', url: surl } };
+      let ok = false;
+      for (const t of j.tokens) {
+        try {
+          const r = await post(t.token, t.native, m);
+          if (r.ok) ok = true;
+          else { const x = JSON.stringify(await r.json().catch(() => ({}))); if (/UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/.test(x)) { dead++; await rtdb(tok, 'DELETE', 'user_ui/pushTokens/' + t.h); } else fail++; }
+        } catch (e) { fail++; }
+      }
+      if (ok) {
+        sent++; byRule[j.rule] = (byRule[j.rule] || 0) + 1;
+        if (!personal) return;
+        const st = p.state[j.key] || {}; const rules = st.rules || {}; rules[j.rule] = now;
+        await rtdb(tok, 'PUT', 'push_auto/state/' + j.key, { last: now, rules, n: (st.n || 0) + 1 });
+      }
+    }));
+  }
+  if (!personal && sent) await rtdb(tok, 'PUT', 'push_broadcasts/' + bid, { title: item.title, body: item.body, image: '', url: surl, sent, dead, fail, devices: p.total, ts: now, auto: item.time });
+  await rtdb(tok, 'PUT', 'push_auto/log/a' + now, { ts: now, slot: item.time, kind: item.kind, customers: p.total, sent, dead, fail, byRule, by });
+  return { time: item.time, kind: item.kind, customers: p.total, sent, dead, fail };
 }
 
 module.exports = async (req, res) => {
   cors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'POST') return res.status(405).json({ ok: false });
+  if (req.method !== 'POST' && !(req.method === 'GET' && req.query && req.query.cron)) return res.status(405).json({ ok: false });
   try {
     const s = sa(); if (!s.private_key) return res.status(500).json({ ok: false, error: 'FIREBASE_SERVICE_ACCOUNT missing' });
-    const b = parse(req);
+    const b = req.method === 'GET' ? { cron: true } : parse(req);
     const admin = !b.cron && await isAdmin(b.idToken);
     if (!b.cron && !admin) return res.status(403).json({ ok: false, error: 'Admin login chahiye (dobara login karo)' });
     const tok = await accessToken(s);
     const cfg = mergeCfg(await rtdb(tok, 'GET', 'push_auto/cfg'));
     const now = Date.now();
-    const slot = ['morning', 'evening'].indexOf(b.slot) >= 0 ? b.slot : 'noon';
     if (admin && b.op === 'get') {
       const log = (await rtdb(tok, 'GET', 'push_auto/log')) || {};
-      const last = Object.keys(log).map((k) => Object.assign({ id: k }, log[k])).sort((x, y) => y.ts - x.ts).slice(0, 8);
+      const last = Object.keys(log).map((k) => Object.assign({ id: k }, log[k])).sort((x, y) => y.ts - x.ts).slice(0, 10);
       const tk = (await rtdb(tok, 'GET', 'user_ui/pushTokens')) || {};
       const ids = Object.keys(tk);
-      return res.status(200).json({ ok: true, cfg, devices: ids.length, linked: ids.filter((k) => tk[k] && tk[k].cid).length, log: last });
+      return res.status(200).json({ ok: true, cfg, devices: ids.length, linked: ids.filter((k) => tk[k] && tk[k].cid).length, log: last, lastCheck: (await rtdb(tok, 'GET', 'push_auto/lastCheck')) || 0 });
     }
     if (admin && b.op === 'set') {
-      await rtdb(tok, 'PUT', 'push_auto/cfg', mergeCfg(b.cfg));
+      const nc = mergeCfg(b.cfg);
+      // A time added/changed after it already passed today must not fire at once; it starts tomorrow.
+      const old = mergeCfg(await rtdb(tok, 'GET', 'push_auto/cfg')); const t = istNow(now);
+      const ran = (await rtdb(tok, 'GET', 'push_auto/ran')) || {}; const keep = {};
+      nc.sched.forEach((it) => { const o = old.sched.find((x) => x.id === it.id); keep[it.id] = ran[it.id] || ''; if ((!o || o.time !== it.time) && t.mins >= tmin(it.time)) keep[it.id] = t.day; });
+      await rtdb(tok, 'PUT', 'push_auto/cfg', nc); await rtdb(tok, 'PUT', 'push_auto/ran', keep);
       return res.status(200).json({ ok: true });
-    }
-    if (admin && b.op === 'preview' && slot !== 'noon') {
-      const p = await planSlot(tok, cfg, slot);
-      return res.status(200).json({ ok: true, customers: p.total, willSend: cfg.slots[slot].on ? p.out.length : 0, byRule: {}, samples: p.out.slice(0, 3).map((x) => ({ rule: slot, title: x.title, body: x.body })) });
     }
     if (admin && b.op === 'preview') {
       const p = await plan(tok, Object.assign({}, cfg), now);
       const by = {}; p.out.forEach((x) => (by[x.rule] = (by[x.rule] || 0) + 1));
       return res.status(200).json({ ok: true, customers: p.total, willSend: p.out.length, byRule: by, samples: p.out.slice(0, 6).map((x) => ({ rule: x.rule, title: x.title, body: x.body })) });
     }
-    // run (cron or admin "abhi chalao")
-    if (b.cron) {
-      if (!cfg.enabled) return res.status(200).json({ ok: true, skipped: 'off' });
-      if (slot !== 'noon' && !cfg.slots[slot].on) return res.status(200).json({ ok: true, skipped: 'slot off' });
-      const lrKey = slot === 'noon' ? 'push_auto/lastRun' : 'push_auto/lastRun_' + slot;
-      const lr = await rtdb(tok, 'GET', lrKey);
-      if (lr && now - Number(lr) < 20 * 3600000) return res.status(200).json({ ok: true, skipped: 'recent' });
-    } else if (!(admin && b.op === 'run')) {
-      return res.status(400).json({ ok: false, error: 'op galat hai' });
+    if (admin && (b.op === 'run' || b.op === 'runitem')) {
+      let item = { id: 'manual', time: 'abhi', kind: 'personal', title: '', body: '' };
+      if (b.op === 'runitem') { item = cfg.sched.find((x) => x.id === String(b.id)); if (!item) return res.status(400).json({ ok: false, error: 'Ye time nahi mila, page refresh karo' }); }
+      const r = await execute(tok, s, cfg, item, 'admin');
+      return res.status(200).json({ ok: true, customers: r.customers, sent: r.sent, dead: r.dead, fail: r.fail });
     }
-    await rtdb(tok, 'PUT', slot === 'noon' ? 'push_auto/lastRun' : 'push_auto/lastRun_' + slot, now);
-    const p = slot === 'noon' ? await plan(tok, cfg, now) : await planSlot(tok, cfg, slot);
-    const bid = 'p' + now; // generic slot messages are listed in Push Notification history with "kisne khola"
-    const surl = slot === 'noon' ? SITE : SITE + (SITE.indexOf('?') < 0 ? '?' : '&') + 'pb=' + bid;
-    const post = (t, native, m) => fetch('https://fcm.googleapis.com/v1/projects/' + s.project_id + '/messages:send', {
-      method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: native
-        ? { token: t, notification: { title: m.title, body: m.body }, data: m.data, android: { priority: 'HIGH', notification: { channel_id: 'gomandii_offers', sound: 'default' } } }
-        : { token: t, data: m.data, android: { priority: 'HIGH' }, webpush: { headers: { Urgency: 'high', TTL: '86400' } } } })
-    });
-    let sent = 0, dead = 0, fail = 0; const by = {};
-    const jobs = p.out;
-    for (let i = 0; i < jobs.length; i += 40) {
-      await Promise.all(jobs.slice(i, i + 40).map(async (j) => {
-        const m = { title: j.title, body: j.body, data: { type: 'promo', pid: 'a' + now, title: j.title, body: j.body, image: '', url: surl } };
-        let ok = false;
-        for (const t of j.tokens) {
-          try {
-            const r = await post(t.token, t.native, m);
-            if (r.ok) ok = true;
-            else { const x = JSON.stringify(await r.json().catch(() => ({}))); if (/UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/.test(x)) { dead++; await rtdb(tok, 'DELETE', 'user_ui/pushTokens/' + t.h); } else fail++; }
-          } catch (e) { fail++; }
-        }
-        if (ok) {
-          sent++; by[j.rule] = (by[j.rule] || 0) + 1;
-          if (slot !== 'noon') return;
-          const st = p.state[j.key] || {}; const rules = st.rules || {}; rules[j.rule] = now;
-          await rtdb(tok, 'PUT', 'push_auto/state/' + j.key, { last: now, rules, n: (st.n || 0) + 1 });
-        }
-      }));
+    if (!b.cron) return res.status(400).json({ ok: false, error: 'op galat hai' });
+    // cron: called often (every 30 min). Sends every time that is due today and not sent yet. A late timer only delays it.
+    await rtdb(tok, 'PUT', 'push_auto/lastCheck', now);
+    if (!cfg.enabled) return res.status(200).json({ ok: true, skipped: 'off' });
+    const t = istNow(now); const ran = (await rtdb(tok, 'GET', 'push_auto/ran')) || {};
+    const due = cfg.sched.filter((it) => it.on && ran[it.id] !== t.day && t.mins >= tmin(it.time) && t.mins < tmin(it.time) + 240);
+    const done = [];
+    for (const it of due) {
+      await rtdb(tok, 'PUT', 'push_auto/ran/' + it.id, t.day);
+      done.push(await execute(tok, s, cfg, it, 'auto'));
     }
-    if (slot !== 'noon' && sent) await rtdb(tok, 'PUT', 'push_broadcasts/' + bid, { title: cfg.slots[slot].title, body: cfg.slots[slot].body, image: '', url: surl, sent, dead, fail, devices: p.total, ts: now, auto: slot });
-    await rtdb(tok, 'PUT', 'push_auto/log/a' + now, { ts: now, slot, customers: p.total, sent, dead, fail, byRule: by, by: b.cron ? 'auto' : 'admin' });
-    return res.status(200).json({ ok: true, customers: p.total, sent, dead, fail, byRule: by });
+    return res.status(200).json({ ok: true, ran: done, due: due.length });
   } catch (e) { return res.status(500).json({ ok: false, error: String(e && e.message || e).slice(0, 200) }); }
 };
