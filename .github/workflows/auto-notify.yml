@@ -1,0 +1,19 @@
+name: Auto notification
+on:
+  schedule:
+    - cron: '30 0 * * *'
+    - cron: '30 4 * * *'
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Auto notification chalao
+        run: |
+          SLOT=noon
+          case "${{ github.event.schedule }}" in
+            "30 0 * * *") SLOT=morning ;;
+            "0 12 * * *") SLOT=evening ;;
+          esac
+          curl -fsS -X POST -H "Content-Type: application/json" -d "{\"cron\":true,\"slot\":\"$SLOT\"}" https://gomandi-pearl.vercel.app/api/auto-notify
