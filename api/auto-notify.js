@@ -14,6 +14,10 @@ const DEFAULT_CFG = {
   monthlyDays: 27,     // monthly ration pattern due
   minGapDays: 2,       // at most one auto message per customer in this many days
   ruleCooldownDays: 7, // same rule again only after this many days
+  slots: {
+    morning: { on: true, title: 'Good morning {name} ☀️', body: 'Subah ki taaza sabziyan, doodh aur rashan abhi order kijiye, ghar tak delivery.' },
+    evening: { on: true, title: 'Sham ka saman 🌆 {name}', body: 'Raat ke khane ke liye taaza sabzi aur rashan mangwa lijiye. Aaj ke offers dekhiye!' }
+  },
   rules: {
     new_user: { on: true, title: 'Namaste {name}! 👋', body: 'GoMandii par aaj taaza saman aaya hai. Pehla order karke dekhiye 🥬' },
     lapsed: { on: true, title: '{name}, aaj aapke liye saman hai 🛒', body: 'Aapka pasandida {item} aur taaza sabziyan taiyaar hain. Abhi order kijiye!' },
@@ -27,6 +31,7 @@ function mergeCfg(c) {
   for (const k of ['newUserDays', 'lapsedDays', 'winbackDays', 'monthlyDays', 'minGapDays', 'ruleCooldownDays']) { const v = Number(c[k]); if (v > 0 && v < 400) o[k] = v; }
   o.enabled = !!c.enabled;
   for (const r of Object.keys(o.rules)) { const x = (c.rules || {})[r]; if (x) { o.rules[r].on = x.on !== false; if (x.title) o.rules[r].title = String(x.title).slice(0, 80); if (x.body) o.rules[r].body = String(x.body).slice(0, 240); } }
+  for (const k of Object.keys(o.slots)) { const x = (c.slots || {})[k]; if (x) { o.slots[k].on = x.on !== false; if (x.title) o.slots[k].title = String(x.title).slice(0, 80); if (x.body) o.slots[k].body = String(x.body).slice(0, 240); } }
   return o;
 }
 async function isAdmin(idToken) {
@@ -114,6 +119,26 @@ async function plan(tok, cfg, now) {
   return { out, total: Object.keys(groups).length, state };
 }
 
+// Morning / evening: one general message to every registered phone (personal rules run in the 10:00 "noon" slot).
+async function planSlot(tok, cfg, slot) {
+  const tokens = (await rtdb(tok, 'GET', 'user_ui/pushTokens')) || {};
+  const users = (await rtdb(tok, 'GET', 'users')) || {};
+  const groups = {};
+  for (const h of Object.keys(tokens)) {
+    const t = tokens[h]; if (!t || !t.token) continue;
+    const cid = t.cid ? sk(t.cid) : '';
+    const key = cid ? 'c_' + cid : 't_' + h;
+    (groups[key] || (groups[key] = { key, cid, list: [] })).list.push({ h, token: t.token, native: !!t.native });
+  }
+  const tpl = cfg.slots[slot];
+  const out = Object.keys(groups).map((key) => {
+    const g = groups[key]; const u = g.cid ? (users[g.cid] || {}) : {};
+    const name = String(u.name || u.fullName || '').trim().split(/\s+/)[0] || '';
+    return { key, rule: slot, tokens: g.list, title: fill(tpl.title, { name }), body: fill(tpl.body, { name }) };
+  });
+  return { out, total: out.length, state: {} };
+}
+
 module.exports = async (req, res) => {
   cors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -126,6 +151,7 @@ module.exports = async (req, res) => {
     const tok = await accessToken(s);
     const cfg = mergeCfg(await rtdb(tok, 'GET', 'push_auto/cfg'));
     const now = Date.now();
+    const slot = ['morning', 'evening'].indexOf(b.slot) >= 0 ? b.slot : 'noon';
     if (admin && b.op === 'get') {
       const log = (await rtdb(tok, 'GET', 'push_auto/log')) || {};
       const last = Object.keys(log).map((k) => Object.assign({ id: k }, log[k])).sort((x, y) => y.ts - x.ts).slice(0, 8);
@@ -137,6 +163,10 @@ module.exports = async (req, res) => {
       await rtdb(tok, 'PUT', 'push_auto/cfg', mergeCfg(b.cfg));
       return res.status(200).json({ ok: true });
     }
+    if (admin && b.op === 'preview' && slot !== 'noon') {
+      const p = await planSlot(tok, cfg, slot);
+      return res.status(200).json({ ok: true, customers: p.total, willSend: cfg.slots[slot].on ? p.out.length : 0, byRule: {}, samples: p.out.slice(0, 3).map((x) => ({ rule: slot, title: x.title, body: x.body })) });
+    }
     if (admin && b.op === 'preview') {
       const p = await plan(tok, Object.assign({}, cfg), now);
       const by = {}; p.out.forEach((x) => (by[x.rule] = (by[x.rule] || 0) + 1));
@@ -145,13 +175,17 @@ module.exports = async (req, res) => {
     // run (cron or admin "abhi chalao")
     if (b.cron) {
       if (!cfg.enabled) return res.status(200).json({ ok: true, skipped: 'off' });
-      const lr = await rtdb(tok, 'GET', 'push_auto/lastRun');
+      if (slot !== 'noon' && !cfg.slots[slot].on) return res.status(200).json({ ok: true, skipped: 'slot off' });
+      const lrKey = slot === 'noon' ? 'push_auto/lastRun' : 'push_auto/lastRun_' + slot;
+      const lr = await rtdb(tok, 'GET', lrKey);
       if (lr && now - Number(lr) < 20 * 3600000) return res.status(200).json({ ok: true, skipped: 'recent' });
     } else if (!(admin && b.op === 'run')) {
       return res.status(400).json({ ok: false, error: 'op galat hai' });
     }
-    await rtdb(tok, 'PUT', 'push_auto/lastRun', now);
-    const p = await plan(tok, cfg, now);
+    await rtdb(tok, 'PUT', slot === 'noon' ? 'push_auto/lastRun' : 'push_auto/lastRun_' + slot, now);
+    const p = slot === 'noon' ? await plan(tok, cfg, now) : await planSlot(tok, cfg, slot);
+    const bid = 'p' + now; // generic slot messages are listed in Push Notification history with "kisne khola"
+    const surl = slot === 'noon' ? SITE : SITE + (SITE.indexOf('?') < 0 ? '?' : '&') + 'pb=' + bid;
     const post = (t, native, m) => fetch('https://fcm.googleapis.com/v1/projects/' + s.project_id + '/messages:send', {
       method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: native
@@ -162,7 +196,7 @@ module.exports = async (req, res) => {
     const jobs = p.out;
     for (let i = 0; i < jobs.length; i += 40) {
       await Promise.all(jobs.slice(i, i + 40).map(async (j) => {
-        const m = { title: j.title, body: j.body, data: { type: 'promo', pid: 'a' + now, title: j.title, body: j.body, image: '', url: SITE } };
+        const m = { title: j.title, body: j.body, data: { type: 'promo', pid: 'a' + now, title: j.title, body: j.body, image: '', url: surl } };
         let ok = false;
         for (const t of j.tokens) {
           try {
@@ -173,12 +207,14 @@ module.exports = async (req, res) => {
         }
         if (ok) {
           sent++; by[j.rule] = (by[j.rule] || 0) + 1;
+          if (slot !== 'noon') return;
           const st = p.state[j.key] || {}; const rules = st.rules || {}; rules[j.rule] = now;
           await rtdb(tok, 'PUT', 'push_auto/state/' + j.key, { last: now, rules, n: (st.n || 0) + 1 });
         }
       }));
     }
-    await rtdb(tok, 'PUT', 'push_auto/log/a' + now, { ts: now, customers: p.total, sent, dead, fail, byRule: by, by: b.cron ? 'auto' : 'admin' });
+    if (slot !== 'noon' && sent) await rtdb(tok, 'PUT', 'push_broadcasts/' + bid, { title: cfg.slots[slot].title, body: cfg.slots[slot].body, image: '', url: surl, sent, dead, fail, devices: p.total, ts: now, auto: slot });
+    await rtdb(tok, 'PUT', 'push_auto/log/a' + now, { ts: now, slot, customers: p.total, sent, dead, fail, byRule: by, by: b.cron ? 'auto' : 'admin' });
     return res.status(200).json({ ok: true, customers: p.total, sent, dead, fail, byRule: by });
   } catch (e) { return res.status(500).json({ ok: false, error: String(e && e.message || e).slice(0, 200) }); }
 };
