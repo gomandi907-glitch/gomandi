@@ -7692,7 +7692,7 @@ function toast(m,t){try{if(typeof showToast==="function")showToast(m,t||"info")}
 /* ---------- full-screen status card ---------- */
 function ov(title,sub,btns,spin){
   var o=document.getElementById(OVID);
-  if(!o){o=document.createElement("div");o.id=OVID;o.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(255,255,255,.97);display:flex;align-items:center;justify-content:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif";(document.body||document.documentElement).appendChild(o)}
+  if(!o){o=document.createElement("div");o.id=OVID;o.style.cssText="position:fixed;inset:0;z-index:100000;background:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif";(document.body||document.documentElement).appendChild(o)}
   var h='<div style="max-width:340px;width:100%;text-align:center;color:#1c1c1c">';
   if(spin)h+='<div style="width:46px;height:46px;border:4px solid #e3e3e3;border-top-color:#0c831f;border-radius:50%;margin:0 auto 18px;animation:gmcfspin 0.9s linear infinite"></div>';
   h+='<h3 style="margin:0 0 8px;font-size:19px">'+esc(title)+'</h3><p style="margin:0 0 20px;font-size:14px;color:#555;line-height:1.45">'+esc(sub||"")+'</p>';
@@ -7707,7 +7707,7 @@ function ovOff(){var o=document.getElementById(OVID);if(o&&o.parentNode)o.parent
 function waitDb(ms){return new Promise(function(res,rej){var t0=Date.now();(function tick(){try{if(typeof firebase!=="undefined"&&firebase.apps&&firebase.apps.length)return res(firebase.database())}catch(e){}if(Date.now()-t0>ms)return rej(new Error("db"));setTimeout(tick,300)})()})}
 function loadSdk(){return new Promise(function(res,rej){if(window.Cashfree)return res();var s=document.createElement("script");s.src=SDK;s.onload=function(){window.Cashfree?res():rej(new Error("sdk"))};s.onerror=function(){rej(new Error("sdk"))};document.head.appendChild(s)})}
 function newId(){return"MF"+Math.floor(1e5+Math.random()*9e5)}
-function restoreCart(od){try{if(!od||!od.items)return;if(typeof cart!=="undefined"&&Object.keys(cart).length===0){od.items.forEach(function(it){if(it&&it.id!=null)cart[String(it.id)]=it});if(typeof updateCartUI==="function")updateCartUI()}}catch(e){}}
+function restoreCart(od){try{if(!od||!od.items)return;if(ls("gm_cf_done_"+od.orderId))return;if(typeof cart!=="undefined"&&Object.keys(cart).length===0){od.items.forEach(function(it){if(it&&it.id!=null)cart[String(it.id)]=it});if(typeof updateCartUI==="function")updateCartUI()}}catch(e){}}
 
 /* ---------- payment option card (enabled only when the server says so) ---------- */
 function setCard(on){
@@ -7772,6 +7772,8 @@ function finish(od){
   try{if(typeof closeCheckout==="function")closeCheckout()}catch(e){}
   try{showOrderSuccess(od.orderId)}catch(e){}
   try{if(typeof fetchOrdersFromFirebase==="function")fetchOrdersFromFirebase()}catch(e){}
+  /* safety: clear the cart again shortly after, in case anything refilled it during the page reload */
+  [1200,4000].forEach(function(ms){setTimeout(function(){try{var ids=(od.items||[]).map(function(i){return String(i.id)});Object.keys(cart).forEach(function(k){if(ids.indexOf(String(k))>=0)delete cart[k]});if(typeof updateCartUI==="function")updateCartUI()}catch(e){}},ms)});
 }
 function place(p,od){
   ov("Payment received","Placing your order…",[],true);
@@ -7824,12 +7826,32 @@ function check(p,returned){
     }).catch(function(){errs++;if(tries>=max){ov("Connection problem","Please check your internet. If money was deducted, your order will still be confirmed.",[{t:"Check again",primary:true,f:function(){check(p,false)}},{t:"Close",f:ovOff}]);return}setTimeout(loop,3000)});
   })();
 }
+/* silent background check for a payment the customer walked away from: places the order if it turns out paid, otherwise clears it */
+function bg(p){
+  if(window.__gmCfBg===p.orderId)return;window.__gmCfBg=p.orderId;
+  var n=0;
+  (function loop(){
+    n++;
+    post("/api/cashfree-verify",{orderId:p.orderId,token:p.token,op:n>2?"abandon":"check"}).then(function(r){
+      var st=r&&r.ok?r.status:"ERROR";
+      if(st==="PAID"&&r.orderData){window.__gmCfBg=null;return place(p,r.orderData)}
+      if(st==="CANCELLED"){window.__gmCfBg=null;var c=J(ls(LS));if(c&&c.orderId===p.orderId)ls(LS,null);return}
+      if(n>=80){window.__gmCfBg=null;return}
+      setTimeout(loop,5000)
+    }).catch(function(){if(n>=80){window.__gmCfBg=null;return}setTimeout(loop,6000)});
+  })();
+}
 function abandon(p){
   ov("Cancelling…","",[],true);
   post("/api/cashfree-verify",{orderId:p.orderId,token:p.token,op:"abandon"}).then(function(r){
     if(r&&r.ok&&r.status==="PAID"&&r.orderData)return place(p,r.orderData);
     if(r&&r.ok&&(r.status==="CANCELLED"||r.status==="UNPAID"||r.status==="FAILED"))return notPaid(p);
-    ov("Could not cancel right now","Please check again in a moment.",[{t:"Check again",primary:true,f:function(){check(p,false)}},{t:"Close",f:ovOff}]);
+    if(r&&r.ok&&r.status==="PENDING"){
+      ov("Payment is still being checked","Your bank has not confirmed any payment yet. If you did not pay, this clears by itself within a few minutes and no order will be placed. Your cart is safe.",[
+        {t:"Back to app",primary:true,f:function(){ovOff();restoreCart(p.orderData);bg(p)}},
+        {t:"Check again",f:function(){abandon(p)}}]);
+      return}
+    ov("Could not cancel right now","Please check again in a moment.",[{t:"Check again",primary:true,f:function(){abandon(p)}},{t:"Close",f:ovOff}]);
   }).catch(function(){ov("Connection problem","Please check your internet and try again.",[{t:"Try again",primary:true,f:function(){abandon(p)}},{t:"Close",f:ovOff}])});
 }
 
