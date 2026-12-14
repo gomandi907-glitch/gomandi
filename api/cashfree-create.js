@@ -37,14 +37,14 @@ module.exports = async (req, res) => {
     const op = String(b.op || 'create');
     if (op === 'config') {
       const phone = b.phone || last10(((b.orderData || {}).customerPhone));
-      return res.status(200).json({ ok: true, enabled: enabledFor(phone), mode: ENV() });
+      return res.status(200).json({ ok: true, enabled: enabledFor(phone, b.email), mode: ENV() });
     }
     if (op !== 'create') return res.status(400).json({ ok: false, error: 'bad op' });
     if (!configured()) return res.status(503).json({ ok: false, error: 'not_configured' });
     const od = b.orderData;
     const bad = checkOrder(od);
     if (bad) return res.status(400).json({ ok: false, error: bad });
-    if (!enabledFor(od.customerPhone)) return res.status(403).json({ ok: false, error: 'online_off' });
+    if (!enabledFor(od.customerPhone, b.email)) return res.status(403).json({ ok: false, error: 'online_off' });
 
     const tok = await accessToken(sa());
     const id = String(od.orderId);
@@ -53,7 +53,7 @@ module.exports = async (req, res) => {
     if ((used.ok && used.json) || (used2.ok && used2.json)) return res.status(409).json({ ok: false, error: 'order_id_used' });
 
     const amount = Math.round(Number(od.billBreakdown.grandTotal) * 100) / 100;
-    const phone = last10(od.customerPhone) || '9999999999';
+    const phone = last10(od.receiverPhone) || last10(od.customerPhone) || '9999999999';
     const cust = 'c' + (String(b.cid || phone).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || phone);
     const expiry = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     const body = {

@@ -11,9 +11,12 @@ const configured = () => !!(process.env.CASHFREE_APP_ID && process.env.CASHFREE_
 const last10 = (v) => { const d = String(v == null ? '' : v).replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
 const testPhones = () => String(process.env.CASHFREE_TEST_PHONES || '').split(',').map(last10).filter(Boolean);
 // Online payment is open to everyone only in production; in sandbox only for the listed test phones.
-function enabledFor(phone) {
+const testEmails = () => String(process.env.CASHFREE_TEST_EMAILS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+function enabledFor(phone, email) {
   if (!configured()) return false;
   if (ENV() === 'production') return true;
+  const e = String(email || '').trim().toLowerCase();
+  if (e && testEmails().indexOf(e) >= 0) return true;
   const p = last10(phone);
   return !!p && testPhones().indexOf(p) >= 0;
 }
