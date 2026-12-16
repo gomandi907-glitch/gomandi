@@ -8582,5 +8582,69 @@ if(D.getElementById("gmSplash"))W.addEventListener("gomandi:splash-done",go,{onc
 setTimeout(function(){if(!W.__gmPerfStarted){W.__gmPerfStarted=1}},0);
 })();
 </script>
+<script id="gm-fix2">(function(){"use strict";
+/* GoMandii fix2: (1) no ghost drawer when a Profile option opens / closes, (2) category sheet: top gap + X never scroll the page below and close on first tap */
+try{
+var css=document.createElement("style");css.id="gm-fix2-css";
+css.textContent="#profileDrawer.gm-noanim{transition:none!important}"+
+".page-overlay.gm-noanim{transition:none!important}"+
+".page-overlay.gm-hold{opacity:1!important;visibility:visible!important;transform:none!important;pointer-events:none!important}"+
+"html #mfSheetGap{touch-action:none;overscroll-behavior:contain}"+
+"html #mfSheetGap button{touch-action:manipulation}"+
+"html body #categoryPageDrawer{overscroll-behavior:contain}";
+(document.head||document.documentElement).appendChild(css);
+}catch(e){}
+var subClosedAt=0;
+function noanim(el,ms){try{el.classList.add("gm-noanim");setTimeout(function(){try{el.classList.remove("gm-noanim")}catch(e){}},ms||450)}catch(e){}}
+function setup(){
+ var drawer=document.getElementById("profileDrawer");
+ if(drawer&&!drawer.__gmFx2&&window.MutationObserver){
+  drawer.__gmFx2=1;
+  var wasOn=drawer.classList.contains("active");
+  new MutationObserver(function(){
+    var on=drawer.classList.contains("active");
+    if(on&&!wasOn){ /* drawer coming back after a sub page was closed: appear at once, no slide over home */
+      if(Date.now()-subClosedAt<900)noanim(drawer,450);
+    }
+    wasOn=on;
+  }).observe(drawer,{attributes:true,attributeFilter:["class"]});
+  var pages=document.querySelectorAll(".page-overlay");
+  Array.prototype.forEach.call(pages,function(pg){
+    if(pg.__gmFx2)return;pg.__gmFx2=1;
+    var was=pg.classList.contains("active");
+    new MutationObserver(function(){
+      var on=pg.classList.contains("active");
+      if(on&&!was){ /* a Profile option opened: the drawer must vanish at once, not slide down on top of it */
+        if(drawer.classList.contains("active")||drawer.getBoundingClientRect().top<window.innerHeight-2){noanim(drawer,450);pg.__gmFromProf=1}
+      }
+      if(!on&&was){
+        subClosedAt=Date.now();
+        if(pg.__gmFromProf){ /* keep this page for a moment so Home never flashes before the Profile menu is back */
+          pg.__gmFromProf=0;noanim(pg,500);pg.classList.add("gm-hold");
+          setTimeout(function(){try{pg.classList.remove("gm-hold")}catch(e){}},170);
+        }
+      }
+      was=on;
+    }).observe(pg,{attributes:true,attributeFilter:["class"]});
+  });
+ }
+ /* category sheet gap + X */
+ var gap=document.getElementById("mfSheetGap");
+ if(gap&&!gap.__gmFx2){
+  gap.__gmFx2=1;
+  var sx=0,sy=0,st=0,mv=false;
+  gap.addEventListener("touchstart",function(e){var t=e.touches[0];if(!t)return;sx=t.clientX;sy=t.clientY;st=Date.now();mv=false},{passive:true});
+  gap.addEventListener("touchmove",function(e){var t=e.touches[0];if(t&&(Math.abs(t.clientX-sx)>12||Math.abs(t.clientY-sy)>12))mv=true;if(e.cancelable)e.preventDefault()},{passive:false});
+  gap.addEventListener("touchend",function(e){
+    if(e.cancelable)e.preventDefault();
+    if(mv||Date.now()-st>700)return;
+    try{if(typeof window.closeCategoryMenu==="function")window.closeCategoryMenu();else{var d=document.getElementById("categoryPageDrawer");if(d)d.classList.remove("active")}}catch(x){}
+  },{passive:false});
+ }
+}
+function boot(){setup();var n=0,iv=setInterval(function(){setup();if(++n>12)clearInterval(iv)},700)}
+if(document.readyState==="complete")boot();else window.addEventListener("load",boot);
+})();
+</script>
 </body>
 </html>
