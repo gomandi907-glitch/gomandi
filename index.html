@@ -8587,46 +8587,38 @@ setTimeout(function(){if(!W.__gmPerfStarted){W.__gmPerfStarted=1}},0);
 try{
 var css=document.createElement("style");css.id="gm-fix2-css";
 css.textContent="#profileDrawer.gm-noanim{transition:none!important}"+
-".page-overlay.gm-noanim{transition:none!important}"+
-".page-overlay.gm-hold{opacity:1!important;visibility:visible!important;transform:none!important;pointer-events:none!important}"+
+"html body #profileDrawer.gm-keep{top:0!important;transform:none!important;-webkit-transform:none!important;opacity:1!important;visibility:visible!important;transition:none!important}"+
 "html #mfSheetGap{touch-action:none;overscroll-behavior:contain}"+
 "html #mfSheetGap button{touch-action:manipulation}"+
 "html body #categoryPageDrawer{overscroll-behavior:contain}";
 (document.head||document.documentElement).appendChild(css);
 }catch(e){}
-var subClosedAt=0;
-function noanim(el,ms){try{el.classList.add("gm-noanim");setTimeout(function(){try{el.classList.remove("gm-noanim")}catch(e){}},ms||450)}catch(e){}}
+var keepOn=false,relT=0,drawerClosedAt=0,obs=null;
+function rmNoanim(el,ms){try{el.classList.add("gm-noanim");setTimeout(function(){try{el.classList.remove("gm-noanim")}catch(e){}},ms||450)}catch(e){}}
 function setup(){
  var drawer=document.getElementById("profileDrawer");
- if(drawer&&!drawer.__gmFx2&&window.MutationObserver){
-  drawer.__gmFx2=1;
-  var wasOn=drawer.classList.contains("active");
-  new MutationObserver(function(){
-    var on=drawer.classList.contains("active");
-    if(on&&!wasOn){ /* drawer coming back after a sub page was closed: appear at once, no slide over home */
-      if(Date.now()-subClosedAt<900)noanim(drawer,450);
+ if(drawer&&!obs&&window.MutationObserver){
+  var anyPage=function(){return !!document.querySelector(".page-overlay.active")};
+  var keep=function(on){keepOn=on;try{drawer.classList.toggle("gm-keep",on)}catch(e){}};
+  var isOn=function(v){return /(^|\s)active(\s|$)/.test(v||"")};
+  obs=new MutationObserver(function(recs){
+   for(var i=0;i<recs.length;i++){
+    var r=recs[i],t=r.target,was=isOn(r.oldValue),now=t.classList.contains("active");
+    if(was===now)continue;
+    if(t===drawer){
+     if(now){clearTimeout(relT);if(keepOn){rmNoanim(drawer,450);keep(false)}} /* Profile menu is back: it was already standing there, so nothing moves */
+     else drawerClosedAt=Date.now();
+    }else if(t.classList&&t.classList.contains("page-overlay")){
+     if(now){clearTimeout(relT);
+      if(drawer.classList.contains("active")||Date.now()-drawerClosedAt<200)keep(true); /* Profile option opened: menu stays standing under it (no Home flash) */
+     }else if(keepOn&&!anyPage()){
+      clearTimeout(relT);
+      relT=setTimeout(function(){if(!drawer.classList.contains("active")&&!anyPage())keep(false)},600); /* page closed but menu did not return: let go safely */
+     }
     }
-    wasOn=on;
-  }).observe(drawer,{attributes:true,attributeFilter:["class"]});
-  var pages=document.querySelectorAll(".page-overlay");
-  Array.prototype.forEach.call(pages,function(pg){
-    if(pg.__gmFx2)return;pg.__gmFx2=1;
-    var was=pg.classList.contains("active");
-    new MutationObserver(function(){
-      var on=pg.classList.contains("active");
-      if(on&&!was){ /* a Profile option opened: the drawer must vanish at once, not slide down on top of it */
-        if(drawer.classList.contains("active")||drawer.getBoundingClientRect().top<window.innerHeight-2){noanim(drawer,450);pg.__gmFromProf=1}
-      }
-      if(!on&&was){
-        subClosedAt=Date.now();
-        if(pg.__gmFromProf){ /* keep this page for a moment so Home never flashes before the Profile menu is back */
-          pg.__gmFromProf=0;noanim(pg,500);pg.classList.add("gm-hold");
-          setTimeout(function(){try{pg.classList.remove("gm-hold")}catch(e){}},170);
-        }
-      }
-      was=on;
-    }).observe(pg,{attributes:true,attributeFilter:["class"]});
+   }
   });
+  obs.observe(document.documentElement,{attributes:true,attributeFilter:["class"],subtree:true,attributeOldValue:true});
  }
  /* category sheet gap + X */
  var gap=document.getElementById("mfSheetGap");
