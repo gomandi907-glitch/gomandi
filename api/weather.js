@@ -75,7 +75,7 @@ function aqiLabel(a) {
 }
 async function fullForecast(lat, lon) {
   const base = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&timezone=auto&forecast_days=8' +
-    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,precipitation' +
+    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,precipitation,cloud_cover,uv_index,visibility,dew_point_2m,wind_gusts_10m' +
     '&hourly=temperature_2m,precipitation_probability,weather_code,is_day' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max';
   const aqUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + lat + '&longitude=' + lon + '&current=us_aqi,pm2_5,pm10&timezone=auto';
@@ -90,6 +90,12 @@ async function fullForecast(lat, lon) {
   out.windDir = Math.round(c.wind_direction_10m || 0);
   out.pressure = Math.round(c.surface_pressure || 0);
   out.rainNow = Number(c.precipitation || 0);
+  out.code = Number(c.weather_code);
+  out.cloud = Math.round(Number(c.cloud_cover || 0));
+  out.uv = Math.round(Number(c.uv_index || 0) * 10) / 10;
+  out.vis = typeof c.visibility === 'number' ? Math.round(c.visibility / 100) / 10 : null;
+  out.dew = typeof c.dew_point_2m === 'number' ? Math.round(c.dew_point_2m) : null;
+  out.gust = Math.round(Number(c.wind_gusts_10m || 0));
   out.tz = j.timezone || '';
   out.now = c.time || '';
   const h = j.hourly || {}, hh = [];
