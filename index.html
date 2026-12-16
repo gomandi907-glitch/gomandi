@@ -8498,12 +8498,14 @@ if(D.readyState==="loading")D.addEventListener("DOMContentLoaded",function(){try
 <script id="gm-bars">
 (function(){
   var B=window.GMBars;
-  if(!B||typeof B.edge!=="function"||typeof B.height!=="function")return; /* only inside the new app */
+  if(!B||typeof B.edge!=="function"||typeof B.height!=="function")return; /* only inside the app */
   var de=document.documentElement,sb=0;
   try{sb=Math.max(0,Math.round(+B.height()||0))}catch(e){return}
   de.style.setProperty("--gm-sb",sb+"px");
+  var NEW=typeof B.bar==="function"; /* new app: page always runs edge-to-edge under the status bar */
   var cur=null,curBar="",t=0;
   function covers(e){try{var r=e.getBoundingClientRect(),W=window.innerWidth||360,H=window.innerHeight||600;return r.top<=2&&r.left<=2&&r.height>=H*.97&&r.width>=W*.97}catch(x){return false}}
+  /* old app only: edge-to-edge for Home alone */
   function want(){
     var h=document.getElementById("homeScreen");
     if(!h||!h.classList.contains("active"))return false;
@@ -8512,31 +8514,95 @@ if(D.readyState==="loading")D.addEventListener("DOMContentLoaded",function(){try
     return true;
   }
   function parse(s){var m=String(s||"").match(/rgba?\(([^)]+)\)/);if(!m)return null;var p=m[1].split(",").map(function(x){return parseFloat(x)});return[p[0],p[1],p[2],p.length>3?p[3]:1]}
-  /* colour of whatever is drawn at the very top-left of the screen, so the phone's top strip always matches the page (never a fixed yellow) */
+  /* colour at the very top-left of the screen: only used to pick dark / light status icons (and the strip in the old app) */
   function topColor(){
     try{
       var e=document.elementFromPoint(Math.min(8,(window.innerWidth||360)-1),2);
       while(e&&e!==de){
-        var cs=getComputedStyle(e),c=parse(cs.backgroundColor);
+        var cs=getComputedStyle(e),gi=cs.backgroundImage;
+        if(gi&&gi!=="none"){var lm=gi.match(/linear-gradient\([^)]*?(rgba?\([^)]*\))/),m=lm||gi.match(/rgba?\([^)]*\)/),g=m&&parse(lm?lm[1]:m[0]);if(g&&g[3]>.5)return g}
+        var c=parse(cs.backgroundColor);
         if(c&&c[3]>.5)return c;
-        var gi=cs.backgroundImage;
-        if(gi&&gi!=="none"){var m=gi.match(/rgba?\([^)]*\)/);var g=m&&parse(m[0]);if(g&&g[3]>.5)return g}
         e=e.parentElement;
       }
     }catch(x){}
     return[255,255,255,1];
   }
   function hex(c){return"#"+[0,1,2].map(function(i){var v=Math.max(0,Math.min(255,Math.round(c[i])));return(v<16?"0":"")+v.toString(16)}).join("")}
+
+  /* ---------- new app: every full-screen page reaches the top; only its header is pushed below the clock ---------- */
+  var SEL="body > .page-overlay, body > .product-full-screen, body > .mf-image-viewer, body > #profileDrawer, body > #checkoutDrawer, body > #paymentModal, body > #addAddressDrawer, body > #mfStorePage, body > .final-order-detail-overlay, body > .final-rating-overlay";
+  var SKIP={gmWxPage:1}; /* weather page already adds the status bar height itself */
+  var FLOAT={productDetailFullScreen:".p-detail-nav > *",mfImageViewer:".mf-image-viewer-close"}; /* hero/photo goes to the top, only the floating buttons move */
+  function fl(n){return"calc("+n+" + var(--gm-sb,0px))"}
+  function floaters(L,q){
+    var k=L.querySelectorAll(q),i,e,cs;
+    for(i=0;i<k.length;i++){
+      e=k[i];if(e.__gmFl)continue;
+      cs=getComputedStyle(e);
+      if((cs.position==="absolute"||cs.position==="fixed")&&/px$/.test(cs.top)&&parseFloat(cs.top)>=0&&parseFloat(cs.top)<=90){
+        e.style.setProperty("top",fl(cs.top),"important");e.__gmFl=1;
+      }
+    }
+  }
+  function fit(L){
+    if(!L||SKIP[L.id])return;
+    if(FLOAT[L.id]){floaters(L,FLOAT[L.id]);return}
+    if(L.__gmP&&L.__gmP.isConnected&&L.__gmP.hasAttribute("data-gm-sb"))return;
+    var cs=getComputedStyle(L);if(cs.display==="none")return;
+    var lr=L.getBoundingClientRect(),P=L,kids=L.children,i,k,s,r;
+    for(i=0;i<kids.length;i++){
+      k=kids[i];s=getComputedStyle(k);
+      if(s.display==="none"||s.position==="absolute"||s.position==="fixed")continue;
+      r=k.getBoundingClientRect();
+      if(r.height<=0)continue;
+      if(Math.abs(r.top-lr.top)<=2)P=k; /* header touches the top: it grows, so its own colour reaches the top */
+      break; /* otherwise the page itself has padding: grow that */
+    }
+    var pcs=getComputedStyle(P),h0=P.getBoundingClientRect().height;
+    P.style.setProperty("padding-top",fl(pcs.paddingTop),"important");
+    if(P!==L){
+      var h1=P.getBoundingClientRect().height;
+      if(h1<h0+sb-1){P.style.setProperty("box-sizing","border-box","important");P.style.setProperty("height",fl(h0+"px"),"important")}
+    }
+    if(P!==L){ /* round buttons / icons that float inside the header (back button etc.) move down with it */
+      var q=P.querySelectorAll("*"),j,e,c2,tp;
+      for(j=0;j<q.length&&j<120;j++){
+        e=q[j];if(e.__gmFl)continue;c2=getComputedStyle(e);
+        if(c2.position!=="absolute"&&c2.position!=="fixed")continue;
+        tp=parseFloat(c2.top);
+        if(!isNaN(tp)&&tp>=0&&tp<=90&&e.getBoundingClientRect().height<=64){e.style.setProperty("top",fl(c2.top),"important");e.__gmFl=1}
+      }
+    }
+    P.setAttribute("data-gm-sb","1");L.__gmP=P;
+  }
+  function scan(){try{var l=document.querySelectorAll(SEL),i;for(i=0;i<l.length;i++)fit(l[i])}catch(e){}}
   function apply(){
-    var w=false;try{w=want()}catch(e){}
-    if(w!==cur){cur=w;de.classList.toggle("gm-edge",w);try{B.edge(w)}catch(e){}}
+    if(NEW){scan()}else{
+      var w=false;try{w=want()}catch(e){}
+      if(w!==cur){cur=w;de.classList.toggle("gm-edge",w);try{B.edge(w)}catch(e){}}
+    }
     if(typeof B.bar==="function"){
       var c=topColor(),lum=(0.299*c[0]+0.587*c[1]+0.114*c[2])/255,key=hex(c)+(lum>.55?"d":"l");
       if(key!==curBar){curBar=key;try{B.bar(hex(c),lum>.55)}catch(e){}}
     }
   }
-  function soon(){clearTimeout(t);t=setTimeout(function(){apply();setTimeout(apply,420)},80)}
-  try{new MutationObserver(soon).observe(document.body,{attributes:true,attributeFilter:["class","style"],subtree:true,childList:true})}catch(e){}
+  function soon(){if(t)return;t=setTimeout(function(){t=0;apply();setTimeout(apply,120);setTimeout(apply,420)},60)}
+  if(NEW){
+    de.classList.add("gm-edge");try{B.edge(true)}catch(e){}
+    scan();
+  }
+  try{
+    new MutationObserver(function(recs){
+      if(NEW){ /* pages created or re-drawn later get their header fitted before they slide in */
+        for(var i=0;i<recs.length;i++){
+          var r=recs[i],n=r.target;
+          if(n&&n.nodeType===1&&(n.parentNode===document.body||(r.type==="childList"&&(n===document.body||(n.closest&&n.closest(SEL)))))){scan();break}
+        }
+      }
+      soon();
+    }).observe(document.body,{attributes:true,attributeFilter:["class","style"],subtree:true,childList:true});
+  }catch(e){}
   setInterval(apply,1500);
   document.addEventListener("visibilitychange",soon);
   soon();
