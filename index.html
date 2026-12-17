@@ -646,13 +646,6 @@ body #categoryPageDrawer .cat-products-content .p-img-wrapper img,
   function run(){
     if(started)return;started=true;
     if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){setTimeout(finish,350);return}
-    var weak=false;try{var pm=localStorage.getItem('mf_perf_mode');weak=pm==='lite'||(!pm&&((navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)))}catch(e){}
-    if(weak){  /* weak phone: simple logo + fade (no giant zoom layers) */
-      var vw0=window.innerWidth||document.documentElement.clientWidth,vh0=window.innerHeight||document.documentElement.clientHeight,W0=Math.round(Math.max(150,Math.min(vw0*0.5,vh0*0.3,320))),H0=W0*GEO.asp;
-      cont.style.cssText='left:'+((vw0-W0)/2)+'px;top:'+((vh0-H0)/2)+'px;width:'+W0+'px;height:'+H0+'px';
-      logo.style.cssText+=';transition:opacity .4s ease;opacity:1';
-      setTimeout(function(){sp.style.transition='opacity .35s ease';sp.style.opacity='0'},1100);
-      setTimeout(finish,1500);return}
     var vw=window.innerWidth||document.documentElement.clientWidth,vh=window.innerHeight||document.documentElement.clientHeight;
     var W=Math.round(Math.max(150,Math.min(vw*0.5,vh*0.3,320))),H=W*GEO.asp,lx=(vw-W)/2,ly=(vh-H)/2,cx=vw/2,cy=vh/2;
     var oxp=GEO.ox*W,oyp=GEO.oy*W,osx=lx+oxp,osy=ly+oyp;
