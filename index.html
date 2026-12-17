@@ -8697,5 +8697,530 @@ function boot(){setup();var n=0,iv=setInterval(function(){setup();if(++n>12)clea
 if(document.readyState==="complete")boot();else window.addEventListener("load",boot);
 })();
 </script>
+<script id="gm-photo">
+(function(){
+"use strict";
+if(window.__gmPhoto)return;window.__gmPhoto=1;
+
+/* ====================================================================
+   GoMandii Photo Search
+   - camera icon next to the mic (home search box + search page)
+   - camera page (front / back camera, gallery upload)
+   - AI vision (same Gemini / Groq keys as Voice Control) reads the photo,
+     then it is matched against the LIVE product list (allFirebaseProducts),
+     so every new product works automatically.
+   ==================================================================== */
+
+var GURL="https://generativelanguage.googleapis.com/v1beta/models/";
+var GROQ_URL="https://api.groq.com/openai/v1/chat/completions";
+var GROQ_VISION="meta-llama/llama-4-scout-17b-16e-instruct";
+var MAX_CATALOG=900;
+var bad={};
+
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function ej(s){return String(s==null?"":s).replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/"/g,"&quot;")}
+function products(){try{return(typeof allFirebaseProducts!=="undefined"&&allFirebaseProducts)||[]}catch(e){return[]}}
+function cartObj(){try{return(typeof cart!=="undefined"&&cart)||{}}catch(e){return{}}}
+function toast(m,t){try{if(typeof showToast==="function")showToast(m,t||"error")}catch(e){}}
+function soldOut(p){try{return typeof mfIsOutOfStock==="function"?mfIsOutOfStock(p):false}catch(e){return false}}
+function pImg(p){return p&&((p.mediaUrls&&p.mediaUrls.length&&p.mediaUrls[0])||p.img1||p.img)||""}
+
+/* ------------------------------------------------------------------ css */
+var css=document.createElement("style");css.id="gm-photo-css";
+css.textContent=[
+".gmph-ic{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin-left:10px;flex:none;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}",
+".gmph-ic svg{width:22px;height:22px;display:block}",
+".gmph-ic:active{opacity:.55}",
+"#gmPhCam,#gmPhRes{position:fixed;left:0;top:0;width:100%;height:100%;height:100dvh;display:none;flex-direction:column;box-sizing:border-box;font-family:inherit}",
+"#gmPhCam.gm-on,#gmPhRes.gm-on{display:flex}",
+"#gmPhCam{z-index:2400;background:#000;color:#fff;overflow:hidden}",
+"#gmPhRes{z-index:2300;background:#fff;color:#111;overflow:hidden}",
+"#gmPhCam video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;background:#000}",
+"#gmPhCam video.gmph-mir{transform:scaleX(-1)}",
+".gmph-top{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + var(--gm-sb,0px)) 12px 10px;background:linear-gradient(#000a,#0000)}",
+".gmph-btn{width:44px;height:44px;border-radius:50%;border:0;background:#0007;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}",
+".gmph-btn svg{width:24px;height:24px}",
+".gmph-btn:active{background:#000b}",
+".gmph-ttl{font-size:16px;font-weight:700;letter-spacing:.2px;text-shadow:0 1px 3px #0008}",
+".gmph-mid{position:relative;z-index:2;flex:1;display:flex;align-items:center;justify-content:center;pointer-events:none}",
+".gmph-frame{position:relative;width:72%;max-width:300px;aspect-ratio:1/1;border-radius:18px}",
+".gmph-frame i{position:absolute;width:34px;height:34px;border:4px solid #fff;opacity:.95}",
+".gmph-frame i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-top-left-radius:18px}",
+".gmph-frame i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-top-right-radius:18px}",
+".gmph-frame i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-bottom-left-radius:18px}",
+".gmph-frame i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-bottom-right-radius:18px}",
+".gmph-hint{position:absolute;left:0;right:0;bottom:-46px;text-align:center;font-size:14px;color:#fff;text-shadow:0 1px 4px #000a}",
+".gmph-bot{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-around;padding:18px 24px calc(26px + env(safe-area-inset-bottom,0px));background:linear-gradient(#0000,#000b)}",
+".gmph-shut{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:transparent;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation}",
+".gmph-shut b{display:block;width:60px;height:60px;border-radius:50%;background:#fff;transition:transform .12s}",
+".gmph-shut:active b{transform:scale(.86)}",
+".gmph-side{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#fff;width:64px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}",
+".gmph-side .gmph-btn{background:#fff3}",
+".gmph-msg{position:absolute;z-index:4;left:20px;right:20px;top:50%;transform:translateY(-50%);background:#fff;color:#111;border-radius:16px;padding:22px 18px;text-align:center;display:none;box-shadow:0 8px 30px #0006}",
+".gmph-msg.gm-on{display:block}",
+".gmph-msg p{margin:0 0 14px;font-size:15px;line-height:1.45;color:#111}",
+".gmph-pri{border:0;border-radius:12px;background:#0c831f;color:#fff;font-weight:700;font-size:15px;padding:12px 20px;cursor:pointer}",
+".gmph-sec{border:1.5px solid #0c831f;border-radius:12px;background:#fff;color:#0c831f;font-weight:700;font-size:15px;padding:11px 20px;cursor:pointer}",
+".gmr-head{flex:none;display:flex;align-items:center;gap:10px;padding:calc(10px + var(--gm-sb,0px)) 14px 10px;background:#fff;border-bottom:1px solid #eee}",
+".gmr-back{width:40px;height:40px;border:0;background:transparent;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;margin-left:-6px;touch-action:manipulation}",
+".gmr-back svg{width:24px;height:24px}",
+".gmr-title{font-size:18px;font-weight:700;color:#111}",
+".gmr-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 14px calc(96px + env(safe-area-inset-bottom,0px));background:#fff;color:#111}",
+".gmr-photo{position:relative;width:200px;height:200px;margin:8px auto 18px;border-radius:18px;overflow:hidden;background:#f2f2f2;box-shadow:0 2px 12px #0002}",
+".gmr-photo img{width:100%;height:100%;object-fit:cover;display:block}",
+".gmr-scan{position:absolute;left:0;right:0;top:0;height:46px;background:linear-gradient(#0c831f00,#0c831f66);border-bottom:3px solid #0c831f;animation:gmrScan 1.4s ease-in-out infinite alternate}",
+"@keyframes gmrScan{from{transform:translateY(-46px)}to{transform:translateY(200px)}}",
+".gmr-state{text-align:center;color:#111}",
+".gmr-state h3{margin:0 0 6px;font-size:18px;font-weight:700;color:#111}",
+".gmr-state p{margin:0 0 16px;font-size:14px;line-height:1.45;color:#444}",
+".gmr-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}",
+".gmr-mini{display:flex;align-items:center;gap:12px;margin:0 0 14px}",
+".gmr-mini img{width:54px;height:54px;border-radius:12px;object-fit:cover;flex:none;background:#f2f2f2}",
+".gmr-mini b{font-size:15px;color:#111}",
+".gmr-sec{margin:6px 0 10px;font-size:15px;font-weight:800;color:#111}",
+".gmr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}",
+".gmr-card{position:relative;background:#fff;border:1px solid #e6e6e6;border-radius:12px;padding:8px;display:flex;flex-direction:column;cursor:pointer;overflow:hidden;color:#111}",
+".gmr-card .im{width:100%;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:#f6f6f6}",
+".gmr-card .im img{width:100%;height:100%;object-fit:cover;display:block}",
+".gmr-card .tt{margin:8px 0 2px;font-size:13px;font-weight:600;line-height:1.3;color:#111;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}",
+".gmr-card .un{font-size:12px;color:#666;min-height:16px}",
+".gmr-card .pr{display:flex;align-items:center;justify-content:space-between;margin-top:6px;gap:6px}",
+".gmr-card .pr s{color:#888;font-size:12px;margin-left:4px;font-weight:400}",
+".gmr-card .pr strong{font-size:14px;color:#111}",
+".gmr-card .ab .btn-add-blinkit{min-width:64px}",
+".gmr-card .so{position:absolute;left:8px;top:8px;background:#e53935;color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px}"
+].join("\n");
+(document.head||document.documentElement).appendChild(css);
+
+/* ---------------------------------------------------------------- icons */
+var CAM_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.2A2.2 2.2 0 0 1 6.2 6h1.4c.5 0 1-.3 1.2-.7l.5-1c.2-.5.7-.8 1.2-.8h3c.5 0 1 .3 1.2.8l.5 1c.2.4.7.7 1.2.7h1.4A2.2 2.2 0 0 1 20 8.2v8.6a2.2 2.2 0 0 1-2.2 2.2H6.2A2.2 2.2 0 0 1 4 16.8z"/><circle cx="12" cy="12.6" r="3.6"/></svg>';
+var X_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+var BACK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+var FLIP_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/></svg>';
+var GAL_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17l5-4.6 3.6 3.2 2.6-2.4L20 16.4"/></svg>';
+
+/* ------------------------------------------------------- icon placement */
+function addIcon(box,afterEl){
+  if(!box||box.querySelector(".gmph-ic"))return;
+  var b=document.createElement("span");
+  b.className="gmph-ic";b.setAttribute("role","button");b.setAttribute("aria-label","Search by photo");
+  b.innerHTML=CAM_SVG;
+  function go(e){try{e.preventDefault();e.stopPropagation()}catch(x){}openCamera()}
+  b.addEventListener("click",go);
+  var mic=afterEl&&afterEl.parentNode===box?afterEl:null;
+  if(mic&&mic.nextSibling)box.insertBefore(b,mic.nextSibling);else box.appendChild(b);
+}
+function ensureIcons(){
+  try{
+    var hb=document.querySelector("#homeScreen .search-box");
+    if(hb)addIcon(hb,hb.querySelector(".fa-microphone"));
+    var sb=document.querySelector("#searchPage .search-box");
+    if(sb)addIcon(sb,sb.querySelector("#voiceSearchBtn"));
+  }catch(e){}
+}
+ensureIcons();
+document.addEventListener("DOMContentLoaded",ensureIcons);
+window.addEventListener("load",function(){ensureIcons();setTimeout(ensureIcons,1200)});
+setInterval(function(){if(!document.hidden)ensureIcons()},2500);
+
+/* ------------------------------------------------------- back stack hook */
+function pushBack(id,fn){try{if(typeof window.gmPush==="function")window.gmPush(id,"x",fn)}catch(e){}}
+function popBack(id){try{if(typeof window.gmPopped==="function")window.gmPopped(id)}catch(e){}}
+
+/* ---------------------------------------------------------- camera page */
+var cam={el:null,video:null,stream:null,facing:"environment",busy:false,file:null,open:false,starting:0};
+function buildCam(){
+  if(cam.el)return;
+  var d=document.createElement("div");d.id="gmPhCam";d.setAttribute("aria-hidden","true");
+  d.innerHTML=
+   '<video playsinline muted autoplay></video>'+
+   '<div class="gmph-top"><button type="button" class="gmph-btn" id="gmPhClose" aria-label="Close">'+X_SVG+'</button><div class="gmph-ttl">Search by photo</div><span style="width:44px"></span></div>'+
+   '<div class="gmph-mid"><div class="gmph-frame"><i></i><i></i><i></i><i></i><div class="gmph-hint">Point at a product or its pack</div></div></div>'+
+   '<div class="gmph-msg" id="gmPhCamMsg"><p id="gmPhCamMsgTx"></p><button type="button" class="gmph-pri" id="gmPhMsgGal">Choose from gallery</button></div>'+
+   '<div class="gmph-bot">'+
+     '<div class="gmph-side" id="gmPhGal"><span class="gmph-btn">'+GAL_SVG+'</span><span>Gallery</span></div>'+
+     '<button type="button" class="gmph-shut" id="gmPhShut" aria-label="Take photo"><b></b></button>'+
+     '<div class="gmph-side" id="gmPhFlip"><span class="gmph-btn">'+FLIP_SVG+'</span><span>Flip</span></div>'+
+   '</div>'+
+   '<input type="file" id="gmPhFile" accept="image/*" style="display:none">';
+  document.body.appendChild(d);
+  cam.el=d;cam.video=d.querySelector("video");
+  $("gmPhClose").addEventListener("click",function(){closeCamera()});
+  $("gmPhShut").addEventListener("click",snap);
+  $("gmPhFlip").addEventListener("click",flip);
+  function pick(){var f=$("gmPhFile");if(f){f.value="";f.click()}}
+  $("gmPhGal").addEventListener("click",pick);
+  $("gmPhMsgGal").addEventListener("click",pick);
+  $("gmPhFile").addEventListener("change",function(){
+    var f=this.files&&this.files[0];if(!f)return;
+    fileToJpeg(f).then(function(u){useImage(u)},function(){toast("Could not read this photo. Please try another one.")});
+  });
+}
+function camMsg(t){var m=$("gmPhCamMsg"),p=$("gmPhCamMsgTx");if(!m||!p)return;if(!t){m.classList.remove("gm-on");return}p.textContent=t;m.classList.add("gm-on")}
+function stopStream(){
+  try{if(cam.stream){cam.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}})}}catch(e){}
+  cam.stream=null;
+  try{if(cam.video){cam.video.pause();cam.video.srcObject=null}}catch(e){}
+}
+function startStream(){
+  var my=++cam.starting;
+  stopStream();camMsg("");
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camMsg("Camera is not available here. You can choose a photo from your gallery.");return}
+  navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:cam.facing},width:{ideal:1280},height:{ideal:720}}})
+  .catch(function(){return navigator.mediaDevices.getUserMedia({audio:false,video:true})})
+  .then(function(s){
+    if(my!==cam.starting||!cam.open){try{s.getTracks().forEach(function(t){t.stop()})}catch(e){}return}
+    cam.stream=s;
+    var v=cam.video;v.srcObject=s;
+    v.classList.toggle("gmph-mir",cam.facing==="user");
+    var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});
+  },function(err){
+    if(my!==cam.starting)return;
+    var n=err&&err.name;
+    if(n==="NotAllowedError"||n==="SecurityError"||n==="PermissionDeniedError")camMsg("Camera permission is needed to scan a product. Please allow the camera in your phone settings, or choose a photo from your gallery.");
+    else camMsg("Could not open the camera. You can choose a photo from your gallery.");
+  });
+}
+function flip(){cam.facing=cam.facing==="environment"?"user":"environment";startStream()}
+function openCamera(){
+  buildCam();
+  if(cam.open)return;
+  cam.open=true;
+  cam.el.classList.add("gm-on");cam.el.setAttribute("aria-hidden","false");
+  pushBack("gmPhCam",function(){closeCamera(true)});
+  startStream();
+}
+function closeCamera(fromBack){
+  if(!cam.open&&!(cam.el&&cam.el.classList.contains("gm-on")))return;
+  cam.open=false;cam.starting++;
+  stopStream();
+  if(cam.el){cam.el.classList.remove("gm-on");cam.el.setAttribute("aria-hidden","true")}
+  camMsg("");
+  if(!fromBack)popBack("gmPhCam");
+}
+document.addEventListener("visibilitychange",function(){
+  if(!cam.open)return;
+  if(document.hidden){stopStream()}else{startStream()}
+});
+function snap(){
+  var v=cam.video;
+  if(!v||!cam.stream||!v.videoWidth){toast("Camera is not ready yet. Please wait a moment.");return}
+  try{useImage(scaleToJpeg(v,v.videoWidth,v.videoHeight))}catch(e){toast("Could not take the photo. Please try again.")}
+}
+
+/* ---------------------------------------------------------------- images */
+function scaleToJpeg(src,w,h){
+  var m=1024,r=Math.min(1,m/Math.max(w,h));
+  var c=document.createElement("canvas");c.width=Math.max(1,Math.round(w*r));c.height=Math.max(1,Math.round(h*r));
+  var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",.82);
+}
+function fileToJpeg(file){
+  return new Promise(function(res,rej){
+    var url=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){try{var u=scaleToJpeg(im,im.naturalWidth||im.width,im.naturalHeight||im.height);URL.revokeObjectURL(url);res(u)}catch(e){rej(e)}};
+    im.onerror=function(){try{URL.revokeObjectURL(url)}catch(e){}rej(new Error("img"))};
+    im.src=url;
+  });
+}
+
+/* ------------------------------------------------------------ AI helpers */
+function clean(a){
+  if(!a)return[];
+  if(typeof a==="string")a=[a];
+  else if(!Array.isArray(a))a=Object.keys(a).map(function(k){return a[k]});
+  return a.map(function(x){return String(x||"").trim()}).filter(function(x){return x.length>12});
+}
+function readCfg(){try{var c=localStorage.getItem("gm_voice_ai");return c?JSON.parse(c):null}catch(e){return null}}
+function loadKeys(){
+  var c=readCfg();
+  function pack(o){
+    var g=clean(o&&o.gemini),q=clean(o&&o.groq),lk="";
+    try{lk=localStorage.getItem("gm_groq_key")||""}catch(e){}
+    if(lk&&q.indexOf(lk)<0)q.unshift(lk);
+    return{gemini:g,groq:q,model:String((o&&o.model)||"").trim()};
+  }
+  var k=pack(c);
+  if(k.gemini.length||k.groq.length)return Promise.resolve(k);
+  return new Promise(function(res){
+    var done=false;function fin(v){if(!done){done=true;res(v)}}
+    setTimeout(function(){fin(k)},6000);
+    try{
+      if(typeof firebase==="undefined"||!firebase.apps||!firebase.apps.length)return fin(k);
+      firebase.database().ref("app_settings/voice_ai").once("value").then(function(sn){
+        var v=sn.val();try{if(v)localStorage.setItem("gm_voice_ai",JSON.stringify(v))}catch(e){}
+        fin(pack(v||null));
+      },function(){fin(k)});
+    }catch(e){fin(k)}
+  });
+}
+function parseJson(t){
+  if(!t)return null;
+  t=String(t).replace(/```json|```/gi,"");
+  var a=t.indexOf("{"),b=t.lastIndexOf("}");
+  if(a<0||b<=a)return null;
+  try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}
+}
+function fetchT(url,opt,ms){
+  var ctl=typeof AbortController!=="undefined"?new AbortController():null,tm=null;
+  if(ctl){opt.signal=ctl.signal;tm=setTimeout(function(){try{ctl.abort()}catch(e){}},ms)}
+  return fetch(url,opt).then(function(r){if(tm)clearTimeout(tm);return r},function(e){if(tm)clearTimeout(tm);throw e});
+}
+function isBad(k){return bad[k]&&Date.now()<bad[k]}
+function markBad(k,ms){bad[k]=Date.now()+ms}
+
+function geminiCall(keys,model,prompt,b64){
+  var list=keys.gemini.filter(function(k){return!isBad(k)});
+  var models=[model,"gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-3.8-flash","gemini-2.5-flash","gemini-2.0-flash"].filter(function(m,i,a){return m&&a.indexOf(m)===i&&!bad["m:"+m]});
+  var parts=[{text:prompt}];
+  if(b64)parts.push({inlineData:{mimeType:"image/jpeg",data:b64}});
+  var body=JSON.stringify({contents:[{role:"user",parts:parts}],generationConfig:{temperature:.1,maxOutputTokens:900,responseMimeType:"application/json"}});
+  function one(key,mi){
+    if(mi>=models.length)return Promise.resolve(null);
+    return fetchT(GURL+models[mi]+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:body},28000)
+    .then(function(r){return r.json().then(function(j){return{s:r.status,j:j}},function(){return{s:r.status,j:{}}})})
+    .then(function(o){
+      if(o.s===404||(o.s===400&&/model/i.test(JSON.stringify(o.j||{}))&&!/api key/i.test(JSON.stringify(o.j||{})))){bad["m:"+models[mi]]=Date.now()+3600000;return one(key,mi+1)}
+      if(o.s===429){markBad(key,5*60000);return null}
+      if(o.s===401||o.s===403||o.s===400){markBad(key,86400000);return null}
+      if(o.s>=400)return one(key,mi+1);
+      var p=o.j&&o.j.candidates&&o.j.candidates[0]&&o.j.candidates[0].content&&o.j.candidates[0].content.parts,t="";
+      if(p)p.forEach(function(x){if(x.text)t+=x.text});
+      var js=parseJson(t);
+      return js||one(key,mi+1);
+    },function(){return one(key,mi+1)});
+  }
+  function loop(i){if(i>=list.length)return Promise.resolve(null);return one(list[i],0).then(function(r){return r||loop(i+1)})}
+  return loop(0);
+}
+function groqCall(keys,prompt,b64){
+  var list=keys.groq.filter(function(k){return!isBad(k)});
+  var content=[{type:"text",text:prompt}];
+  if(b64)content.push({type:"image_url",image_url:{url:"data:image/jpeg;base64,"+b64}});
+  var model=b64?GROQ_VISION:"llama-3.1-8b-instant";
+  var body=JSON.stringify({model:model,messages:[{role:"user",content:b64?content:prompt}],temperature:.1,max_tokens:900,response_format:{type:"json_object"}});
+  function loop(i){
+    if(i>=list.length)return Promise.resolve(null);
+    return fetchT(GROQ_URL,{method:"POST",headers:{Authorization:"Bearer "+list[i],"Content-Type":"application/json"},body:body},28000)
+    .then(function(r){
+      if(r.status===429){markBad(list[i],5*60000);return loop(i+1)}
+      if(r.status===401||r.status===403){markBad(list[i],86400000);return loop(i+1)}
+      if(r.status>=400)return loop(i+1);
+      return r.json().then(function(j){var t=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;return parseJson(t)||loop(i+1)});
+    },function(){return loop(i+1)});
+  }
+  return loop(0);
+}
+function askAI(keys,prompt,b64){
+  return geminiCall(keys,keys.model,prompt,b64).then(function(r){return r||groqCall(keys,prompt,b64)});
+}
+
+/* ------------------------------------------------------ local matching */
+var STOP={and:1,the:1,of:1,with:1,for:1,pack:1,combo:1,new:1,fresh:1,ml:1,gm:1,g:1,kg:1,ltr:1,l:1,pcs:1,pc:1,per:1,in:1,a:1,an:1,to:1,from:1,by:1};
+function toks(s){
+  var a=String(s||"").toLowerCase().replace(/[^a-z0-9\u0900-\u097f\u0980-\u09ff]+/g," ").split(" "),o=[],i,t;
+  for(i=0;i<a.length;i++){
+    t=a[i];if(!t||STOP[t])continue;
+    if(/^\d+$/.test(t))continue;
+    if(t.length>3&&/s$/.test(t)&&!/ss$/.test(t))t=t.slice(0,-1);
+    o.push(t);
+  }
+  return o;
+}
+function tokMatch(t,set){
+  if(set[t])return true;
+  if(t.length>=4){for(var k in set){if(k.length>=4&&(k.indexOf(t)===0||t.indexOf(k)===0))return true}}
+  return false;
+}
+function localScores(items){
+  var P=products(),N=P.length||1,df={},i,j,T=new Array(P.length);
+  for(i=0;i<P.length;i++){
+    var p=P[i];
+    var tt=toks((p.title||"")+" "+(p.brand||"")+" "+(p.subCategory||"")+" "+(p.category||""));
+    var seen={};
+    for(j=0;j<tt.length;j++){if(!seen[tt[j]]){seen[tt[j]]=1;df[tt[j]]=(df[tt[j]]||0)+1}}
+    T[i]={all:tt,title:toks(p.title),brand:toks(p.brand)};
+  }
+  var D={};
+  items.forEach(function(it){
+    toks([it.name,it.brand,it.type,(it.synonyms||[]).join(" ")].join(" ")).forEach(function(t){D[t]=1});
+  });
+  var out=[];
+  for(i=0;i<P.length;i++){
+    var tk=T[i].title.length?T[i].title:T[i].all;
+    if(!tk.length)continue;
+    var tot=0,got=0,idf;
+    for(j=0;j<tk.length;j++){idf=Math.log(1+N/(df[tk[j]]||1));tot+=idf;if(tokMatch(tk[j],D))got+=idf}
+    var sc=tot?got/tot:0;
+    if(T[i].brand.length&&T[i].brand.every(function(b){return tokMatch(b,D)}))sc+=.15;
+    if(sc>0)out.push({p:P[i],s:sc});
+  }
+  out.sort(function(a,b){return b.s-a.s});
+  return out;
+}
+
+/* -------------------------------------------------------------- the scan */
+var PROMPT_HEAD="You are the product scanner of GoMandii, an Indian quick-commerce grocery store. Look carefully at the photo (brand name, pack text, shape, colour, fruit/vegetable type).\n";
+function buildPrompt(P,withCatalog){
+  var s=PROMPT_HEAD;
+  if(withCatalog){
+    s+="STORE CATALOG (number|name|brand):\n";
+    for(var i=0;i<P.length;i++)s+=(i+1)+"|"+String(P[i].title||"").slice(0,70)+"|"+String(P[i].brand||"").slice(0,24)+"\n";
+    s+="\n";
+  }
+  s+='Reply with ONLY this JSON: {"items":[{"name":"most specific product name as printed or best guess","brand":"brand or empty","type":"plain kind of item, e.g. potato, biscuit, milk","synonyms":["other English or Hindi names"]}],';
+  if(withCatalog)s+='"exact_ids":[catalog numbers of the very same product (same brand and kind)],"match_ids":[catalog numbers of the same kind of product, best first, max 12],';
+  s+='"is_product":true or false}\n';
+  s+="Rules: if the photo has several different products, list each one in items. If the photo is not a shopping item (person, room, blank), set is_product false and items []. Never invent catalog numbers. Do not guess a brand you cannot see.";
+  return s;
+}
+function pick(P,arr){
+  var o=[],seen={};
+  (arr||[]).forEach(function(n){
+    n=parseInt(n,10);
+    if(n>=1&&n<=P.length&&!seen[n]){seen[n]=1;o.push(P[n-1])}
+  });
+  return o;
+}
+function scan(dataUrl){
+  var P=products();
+  if(!P.length)return Promise.resolve({err:"empty"});
+  var b64=dataUrl.split(",")[1]||"";
+  return loadKeys().then(function(keys){
+    if(!keys.gemini.length&&!keys.groq.length)return{err:"nokey"};
+    var inline=P.length<=MAX_CATALOG;
+    return askAI(keys,buildPrompt(P,inline),b64).then(function(r){
+      if(!r)return{err:"ai"};
+      var items=(r.items&&r.items.length?r.items:[]).filter(function(x){return x&&(x.name||x.type||x.brand)});
+      if(r.is_product===false&&!items.length)return{items:[],exact:[],similar:[]};
+      var exact=[],similar=[],seen={};
+      function add(list,p){var k=String(p.id);if(seen[k])return;seen[k]=1;list.push(p)}
+      function finish(ex,mt){
+        ex.forEach(function(p){add(exact,p)});
+        mt.forEach(function(p){add(similar,p)});
+        var ls=localScores(items);
+        ls.forEach(function(o){
+          if(o.s>=.9&&exact.length<6)add(exact,o.p);
+          else if(o.s>=.45&&similar.length<14)add(similar,o.p);
+        });
+        return{items:items,exact:exact,similar:similar.slice(0,14)};
+      }
+      if(inline)return finish(pick(P,r.exact_ids),pick(P,r.match_ids));
+      /* big catalog: second step with a shortlist chosen locally */
+      var ls=localScores(items).slice(0,80);
+      if(!ls.length||!items.length)return finish([],[]);
+      var sp=ls.map(function(o){return o.p});
+      return askAI(keys,buildPrompt(sp,true)+"\nThe photo is already described as: "+JSON.stringify(items)+".",null).then(function(r2){
+        if(!r2)return finish([],[]);
+        return finish(pick(sp,r2.exact_ids),pick(sp,r2.match_ids));
+      });
+    });
+  });
+}
+
+/* ------------------------------------------------------- results screen */
+var res={el:null,open:false,img:"",run:0};
+function buildRes(){
+  if(res.el)return;
+  var d=document.createElement("div");d.id="gmPhRes";d.setAttribute("aria-hidden","true");
+  d.innerHTML='<div class="gmr-head"><button type="button" class="gmr-back" id="gmPhResBack" aria-label="Back">'+BACK_SVG+'</button><div class="gmr-title">Photo search</div></div><div class="gmr-body" id="gmPhResBody"></div>';
+  document.body.appendChild(d);
+  res.el=d;
+  $("gmPhResBack").addEventListener("click",function(){closeRes()});
+  d.addEventListener("click",function(e){
+    var t=e.target;
+    while(t&&t!==d){
+      var a=t.getAttribute&&t.getAttribute("data-gmph");
+      if(a){handle(a,t);return}
+      t=t.parentNode;
+    }
+  });
+}
+function handle(a,t){
+  var id=t.getAttribute("data-id");
+  if(a==="open"){try{openProductDetail(id)}catch(e){}}
+  else if(a==="add"){try{addToCart(id)}catch(e){}refreshBtn(id)}
+  else if(a==="rem"){try{removeFromCart(id)}catch(e){}refreshBtn(id)}
+  else if(a==="again"){closeRes(true);openCamera()}
+  else if(a==="retry"){runScan(res.img)}
+  else if(a==="search"){closeRes();try{if(typeof openSearchPage==="function")openSearchPage()}catch(e){}}
+}
+function btnHtml(p){
+  var id=String(p.id),q=cartObj()[id]?cartObj()[id].qty:0;
+  if(soldOut(p))return'<button class="btn-add-blinkit" disabled style="opacity:.55;cursor:not-allowed;background:#bbb;border-color:#bbb;color:#fff">SOLD OUT</button>';
+  if(q>0)return'<div class="qty-counter-btn"><span data-gmph="rem" data-id="'+esc(id)+'">-</span> '+q+' <span data-gmph="add" data-id="'+esc(id)+'">+</span></div>';
+  return'<button class="btn-add-blinkit" data-gmph="add" data-id="'+esc(id)+'">ADD</button>';
+}
+function refreshBtn(id){
+  var c=res.el&&res.el.querySelectorAll('.ab[data-for="'+String(id).replace(/"/g,"")+'"]'),p=null,P=products(),i;
+  if(!c)return;
+  for(i=0;i<P.length;i++){if(String(P[i].id)===String(id)){p=P[i];break}}
+  if(!p)return;
+  for(i=0;i<c.length;i++)c[i].innerHTML=btnHtml(p);
+}
+function cardHtml(p){
+  var id=String(p.id);
+  return'<div class="gmr-card" data-gmph="open" data-id="'+esc(id)+'">'+
+   (soldOut(p)?'<div class="so">SOLD OUT</div>':'')+
+   '<div class="im"><img src="'+esc(pImg(p))+'" alt="'+esc(p.title)+'" loading="lazy" decoding="async"></div>'+
+   '<div class="tt">'+esc(p.title)+'</div><div class="un">'+esc(p.unit||"")+'</div>'+
+   '<div class="pr"><div><strong>\u20B9'+esc(p.price)+'</strong>'+(p.mrp&&Number(p.mrp)>Number(p.price)?'<s>\u20B9'+esc(p.mrp)+'</s>':'')+'</div>'+
+   '<div class="ab" data-for="'+esc(id)+'">'+btnHtml(p)+'</div></div></div>';
+}
+function setBody(h){var b=$("gmPhResBody");if(b){b.innerHTML=h;b.scrollTop=0}}
+function photoHtml(scanning){return'<div class="gmr-photo"><img src="'+res.img+'" alt="">'+(scanning?'<div class="gmr-scan"></div>':'')+'</div>'}
+function showScanning(){setBody(photoHtml(true)+'<div class="gmr-state"><h3>Scanning your photo&hellip;</h3><p>Looking for this product in GoMandii</p></div>')}
+function showError(kind){
+  var tx=kind==="nokey"?"Photo search is not ready yet. Please try again later.":kind==="empty"?"Products are still loading. Please wait a moment and try again.":"We could not scan this photo right now. Please check your internet and try again.";
+  setBody(photoHtml(false)+'<div class="gmr-state"><h3>Could not scan</h3><p>'+tx+'</p><div class="gmr-btns"><button class="gmph-pri" data-gmph="retry">Try again</button><button class="gmph-sec" data-gmph="again">New photo</button></div></div>');
+}
+function showResult(r){
+  var ex=r.exact,sm=r.similar,h="";
+  if(!ex.length&&!sm.length){
+    setBody(photoHtml(false)+'<div class="gmr-state"><h3>No result found in our products</h3><p>We could not find this item in GoMandii right now. Try another photo, or search by name.</p><div class="gmr-btns"><button class="gmph-pri" data-gmph="again">Scan another photo</button><button class="gmph-sec" data-gmph="search">Search by name</button></div></div>');
+    return;
+  }
+  var what=(r.items&&r.items[0]&&(r.items[0].name||r.items[0].type))||"";
+  h+='<div class="gmr-mini"><img src="'+res.img+'" alt=""><div><b>'+(ex.length?"Found in GoMandii":"Similar products found")+'</b>'+(what?'<div style="font-size:13px;color:#555;margin-top:2px">'+esc(what)+'</div>':'')+'</div></div>';
+  if(ex.length){h+='<div class="gmr-sec">Best match</div><div class="gmr-grid">'+ex.map(cardHtml).join("")+'</div>'}
+  if(sm.length){h+='<div class="gmr-sec">'+(ex.length?"Similar products":"You may like")+'</div><div class="gmr-grid">'+sm.map(cardHtml).join("")+'</div>'}
+  h+='<div class="gmr-btns" style="margin-top:6px"><button class="gmph-sec" data-gmph="again">Scan another photo</button></div>';
+  setBody(h);
+}
+function runScan(dataUrl){
+  var my=++res.run;
+  showScanning();
+  scan(dataUrl).then(function(r){
+    if(my!==res.run||!res.open)return;
+    if(!r||r.err)showError(r&&r.err);else showResult(r);
+  },function(){if(my===res.run&&res.open)showError("ai")});
+}
+function openRes(){
+  buildRes();
+  if(!res.open){
+    res.open=true;
+    res.el.classList.add("gm-on");res.el.setAttribute("aria-hidden","false");
+    pushBack("gmPhRes",function(){closeRes(true)});
+  }
+}
+function closeRes(fromBack){
+  if(!res.open)return;
+  res.open=false;res.run++;
+  if(res.el){res.el.classList.remove("gm-on");res.el.setAttribute("aria-hidden","true");setBody("")}
+  if(!fromBack)popBack("gmPhRes");
+}
+function useImage(dataUrl){
+  res.img=dataUrl;
+  closeCamera();
+  openRes();
+  runScan(dataUrl);
+}
+
+/* test / debug hooks (harmless) */
+window.gmPhotoSearch={open:openCamera,close:closeCamera,scan:scan,local:localScores,use:useImage};
+})();
+
+</script>
 </body>
 </html>
