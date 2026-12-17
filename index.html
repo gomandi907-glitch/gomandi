@@ -8729,8 +8729,9 @@ function pImg(p){return p&&((p.mediaUrls&&p.mediaUrls.length&&p.mediaUrls[0])||p
 /* ------------------------------------------------------------------ css */
 var css=document.createElement("style");css.id="gm-photo-css";
 css.textContent=[
-".gmph-ic{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin-left:10px;flex:none;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}",
-".gmph-ic svg{width:22px;height:22px;display:block}",
+".gmph-ic{position:relative;display:block;flex:none;width:24px;height:16px;margin:0;padding:0;line-height:0;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}",
+".gmph-ic::after{content:\"\";position:absolute;left:-4px;right:-8px;top:-14px;bottom:-14px}",
+".gmph-ic svg{position:absolute;left:1px;top:50%;margin-top:-11px;width:22px;height:22px;display:block;pointer-events:none}",
 ".gmph-ic:active{opacity:.55}",
 "#gmPhCam,#gmPhRes{position:fixed;left:0;top:0;width:100%;height:100%;height:100dvh;display:none;flex-direction:column;box-sizing:border-box;font-family:inherit}",
 "#gmPhCam.gm-on,#gmPhRes.gm-on{display:flex}",
