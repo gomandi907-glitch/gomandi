@@ -8528,6 +8528,7 @@ if(D.readyState==="loading")D.addEventListener("DOMContentLoaded",function(){try
   var SKIP={gmWxPage:1}; /* weather page already adds the status bar height itself */
   var FLOAT={productDetailFullScreen:".p-detail-nav > *",mfImageViewer:".mf-image-viewer-close"}; /* hero/photo goes to the top, only the floating buttons move */
   function fl(n){return"calc("+n+" + var(--gm-sb,0px))"}
+  function flh(n){return"calc("+n+" + var(--gm-sb,0px) + 4px)"} /* headers: a little breathing space under the clock */
   function floaters(L,q){
     var k=L.querySelectorAll(q),i,e,cs;
     for(i=0;i<k.length;i++){
@@ -8553,10 +8554,10 @@ if(D.readyState==="loading")D.addEventListener("DOMContentLoaded",function(){try
       break; /* otherwise the page itself has padding: grow that */
     }
     var pcs=getComputedStyle(P),h0=P.getBoundingClientRect().height;
-    P.style.setProperty("padding-top",fl(pcs.paddingTop),"important");
+    P.style.setProperty("padding-top",P!==L?flh(pcs.paddingTop):fl(pcs.paddingTop),"important");
     if(P!==L){
       var h1=P.getBoundingClientRect().height;
-      if(h1<h0+sb-1){P.style.setProperty("box-sizing","border-box","important");P.style.setProperty("height",fl(h0+"px"),"important")}
+      if(h1<h0+sb-1){P.style.setProperty("box-sizing","border-box","important");P.style.setProperty("height",flh(h0+"px"),"important")}
     }
     if(P!==L){ /* round buttons / icons that float inside the header (back button etc.) move down with it */
       var q=P.querySelectorAll("*"),j,e,c2,tp;
@@ -8564,7 +8565,7 @@ if(D.readyState==="loading")D.addEventListener("DOMContentLoaded",function(){try
         e=q[j];if(e.__gmFl)continue;c2=getComputedStyle(e);
         if(c2.position!=="absolute"&&c2.position!=="fixed")continue;
         tp=parseFloat(c2.top);
-        if(!isNaN(tp)&&tp>=0&&tp<=90&&e.getBoundingClientRect().height<=64){e.style.setProperty("top",fl(c2.top),"important");e.__gmFl=1}
+        if(!isNaN(tp)&&tp>=0&&tp<=90&&e.getBoundingClientRect().height<=64){e.style.setProperty("top",flh(c2.top),"important");e.__gmFl=1}
       }
     }
     P.setAttribute("data-gm-sb","1");L.__gmP=P;
@@ -8596,6 +8597,11 @@ if(D.readyState==="loading")D.addEventListener("DOMContentLoaded",function(){try
       soon();
     }).observe(document.body,{attributes:true,attributeFilter:["class","style"],subtree:true,childList:true});
   }catch(e){}
+  /* the real status-bar height can arrive a moment after the page starts (and changes on rotate): read it again */
+  function readSb(){var v=0;try{v=Math.max(0,Math.round(+B.height()||0))}catch(e){return}if(v!==sb){sb=v;de.style.setProperty("--gm-sb",sb+"px");soon()}}
+  setTimeout(readSb,400);setTimeout(readSb,1500);setTimeout(readSb,4000);
+  window.addEventListener("resize",function(){setTimeout(readSb,150)});
+  window.addEventListener("orientationchange",function(){setTimeout(readSb,300)});
   setInterval(apply,1500);
   document.addEventListener("visibilitychange",soon);
   soon();
@@ -8641,7 +8647,8 @@ if(D.getElementById("gmSplash"))W.addEventListener("gomandi:splash-done",go,{onc
 setTimeout(function(){if(!W.__gmPerfStarted){W.__gmPerfStarted=1}},0);
 })();
 </script>
-<script id="gm-fix2">(function(){"use strict";
+<script id="gm-fix2">
+(function(){"use strict";
 /* GoMandii fix2: (1) no ghost drawer when a Profile option opens / closes, (2) category sheet: top gap + X never scroll the page below and close on first tap */
 try{
 var css=document.createElement("style");css.id="gm-fix2-css";
@@ -8650,6 +8657,7 @@ css.textContent="#profileDrawer.gm-noanim{transition:none!important}"+
 "html #mfSheetGap{touch-action:none;overscroll-behavior:contain}"+
 "html #mfSheetGap button{touch-action:manipulation}"+
 "html body #categoryPageDrawer{overscroll-behavior:contain}";
+css.textContent+="html.gm-edge #gmLegalOv>div:first-child{height:calc(54px + var(--gm-sb,0px) + 4px)!important;padding-top:calc(var(--gm-sb,0px) + 4px)!important}";
 (document.head||document.documentElement).appendChild(css);
 }catch(e){}
 var keepOn=false,relT=0,drawerClosedAt=0,obs=null;
@@ -8696,6 +8704,7 @@ function setup(){
 function boot(){setup();var n=0,iv=setInterval(function(){setup();if(++n>12)clearInterval(iv)},700)}
 if(document.readyState==="complete")boot();else window.addEventListener("load",boot);
 })();
+
 </script>
 <script id="gm-photo">
 (function(){
