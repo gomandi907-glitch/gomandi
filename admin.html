@@ -1065,6 +1065,11 @@ async function saveWorkerSettings(kind){
   await setp('worker_settings',w);notify((kind==='picker'?'Picker':'Delivery')+' control saved live','success');
 }
 
+/* ===== Customer delivery charge setting (additive) ===== */
+function gmDelCfg(){var d=(data('app_settings')||{}).delivery||{};var f=Number(d.fee!=null?d.fee:d.deliveryFee);var fr=Number(d.freeAbove!=null?d.freeAbove:d.free);return {fee:isFinite(f)&&f>=0?f:15,freeAbove:isFinite(fr)&&fr>=0?fr:100}}
+async function saveDeliveryCharge(){var fee=Number(V('gmDelFee')),fr=Number(V('gmDelFree'));if(!isFinite(fee)||fee<0||fee>500)return notify('Delivery charge must be between 0 and 500','error');if(!isFinite(fr)||fr<0||fr>100000)return notify('Free delivery amount is not valid','error');await setp('app_settings/delivery',{fee:Math.round(fee),freeAbove:Math.round(fr)})}
+(function(){var _r=renderDeliveryControl;renderDeliveryControl=function(){_r.apply(this,arguments);try{var c=gmDelCfg();var v=document.getElementById('view');if(v&&!document.getElementById('gmDelCard'))v.insertAdjacentHTML('afterbegin','<div class="section" id="gmDelCard"><div class="section-head"><div><h3>🚚 Customer Delivery Charge</h3><p>Customer checkout mein yehi delivery charge dikhega. Items total free-delivery amount ya usse zyada ho to delivery FREE.</p></div></div><div class="field"><label>Delivery charge (₹)</label><input id="gmDelFee" type="number" min="0" max="500" step="1" value="'+c.fee+'"></div><div class="field"><label>Free delivery when items total is at least (₹)</label><input id="gmDelFree" type="number" min="0" step="1" value="'+c.freeAbove+'"></div><button class="btn green full" onclick="saveDeliveryCharge()">Save Delivery Charge</button></div>')}catch(e){}}})();
+
 /* ===================== PICKER MANAGEMENT (new, additive) ===================== */
 function renderPickers(){
   const q=String(S.pickerSearch||'').toLowerCase();
@@ -1283,7 +1288,7 @@ function humanOrderDetails(o,highlightIdx){
  return '<div class="section"><h3>Customer</h3><div class="muted"><b style="font-size:14px;color:#172019">'+esc(name)+'</b><br>'+esc(phone)+'</div></div>'+
  '<div class="section"><h3>Delivery Address</h3><div class="muted"><b>'+esc(o.addressType||'Home')+'</b><br>'+esc(addr||'Address not provided')+'<br>'+esc(o.deliveryAreaOnly||o.area||'')+' '+esc(o.deliveryCity||o.city||'')+'</div></div>'+
  '<div class="section"><h3>Order</h3><div class="muted">Order ID: <b>'+esc(o.orderId||o.id||'')+'</b><br>Date: '+esc(o.orderDate||'')+'<br>Status: '+esc(o.orderStatus||'Placed')+'<br>Payment: '+esc(o.paymentMethod||'')+' • '+esc(o.paymentStatus||'')+'</div>'+itemHtml+'</div>'+
- '<div class="section"><h3>Bill Summary</h3><div class="muted">Items: '+fmtMoney(bd.itemsTotal)+'<br>Delivery: '+fmtMoney(bd.deliveryCharge)+'<br>Handling: '+fmtMoney(bd.handlingCharge)+'<br>COD Extra: '+fmtMoney(bd.codExtraCharge)+'<br>Tip: '+fmtMoney(bd.deliveryTip)+'<br><b style="font-size:18px;color:#172019">Grand Total: '+fmtMoney(total)+'</b></div></div>';
+ '<div class="section"><h3>Bill Summary</h3><div class="muted">Items: '+fmtMoney(bd.itemsTotal)+'<br>Delivery: '+fmtMoney(bd.deliveryCharge)+(Number(bd.handlingCharge||0)>0?'<br>Handling: '+fmtMoney(bd.handlingCharge):'')+'<br>COD Extra: '+fmtMoney(bd.codExtraCharge)+'<br>Tip: '+fmtMoney(bd.deliveryTip)+'<br><b style="font-size:18px;color:#172019">Grand Total: '+fmtMoney(total)+'</b></div></div>';
 }
 function orderDetails(enc){const idv=decodeURIComponent(enc),o=orderById(idv);if(!o)return;openSheet('Order '+idv,humanOrderDetails(o)+`<button class="btn green full" onclick="closeSheet()">Close</button>`)}
 async function changeOrderStatus(enc,status){const idv=decodeURIComponent(enc),x=orderById(idv);if(!x)return;const wasCancelled=String(x.orderStatus||'')==='Cancelled';const u={orderStatus:status,updatedAt:Date.now()};await db.ref('orders/'+key(idv)).update(u);await db.ref('admin/orders/'+key(idv)).update(u);if(status==='Cancelled'&&!wasCancelled)mfRefundStockForOrderAdmin(x)}
@@ -2304,7 +2309,7 @@ function fullOrderHtml2(o){
  '<div class="section"><h3>Delivery Address</h3><div class="muted"><b>'+esc2(o.addressType||'Address')+'</b><br>'+esc2(o.deliveryAddress||o.address||'Address not provided')+'<br>'+esc2(o.deliveryAreaOnly||o.area||'')+' '+esc2(o.deliveryCity||o.city||'')+'</div></div>'+
  '<div class="section"><h3>Products & Images ('+items.length+')</h3>'+itemCollectionHtml(items)+'</div>'+
  '<div class="section"><h3>Order Information</h3><div class="muted">Order ID: <b>'+esc2(o.orderId||o.id||'')+'</b><br>Date & Time: '+esc2(o.orderDate||o.createdAt||'')+'<br>Status: '+esc2(o.orderStatus||'Placed')+'<br>Payment: '+esc2(o.paymentMethod||'')+' • '+esc2(o.paymentStatus||'')+'<br>Customer note: '+esc2(o.note||o.notes||o.instructions||'—')+'</div></div>'+
- '<div class="section"><h3>Bill Summary</h3><div class="muted">Items: ₹'+Number(bd.itemsTotal||0).toLocaleString('en-IN')+'<br>Delivery: ₹'+Number(bd.deliveryCharge||0).toLocaleString('en-IN')+'<br>Handling: ₹'+Number(bd.handlingCharge||0).toLocaleString('en-IN')+'<br>COD Extra: ₹'+Number(bd.codExtraCharge||0).toLocaleString('en-IN')+'<br>Tip: ₹'+Number(bd.deliveryTip||0).toLocaleString('en-IN')+'<br><b style="font-size:19px;color:#172019">Grand Total: ₹'+total.toLocaleString('en-IN')+'</b></div></div>'+
+ '<div class="section"><h3>Bill Summary</h3><div class="muted">Items: ₹'+Number(bd.itemsTotal||0).toLocaleString('en-IN')+'<br>Delivery: ₹'+Number(bd.deliveryCharge||0).toLocaleString('en-IN')+(Number(bd.handlingCharge||0)>0?'<br>Handling: ₹'+Number(bd.handlingCharge||0).toLocaleString('en-IN'):'')+'<br>COD Extra: ₹'+Number(bd.codExtraCharge||0).toLocaleString('en-IN')+'<br>Tip: ₹'+Number(bd.deliveryTip||0).toLocaleString('en-IN')+'<br><b style="font-size:19px;color:#172019">Grand Total: ₹'+total.toLocaleString('en-IN')+'</b></div></div>'+
  '<div class="section"><h3>Raw Order Data</h3><div class="jsonbox">'+esc2(JSON.stringify(o,null,2))+'</div></div>';
 }
 function renderOrderCard2(o){
@@ -2471,7 +2476,7 @@ window.deleteUserV10=async function(idv){if(!confirm('Delete this user and this 
 /* -------- Orders: complete readable breakdown + delete -------- */
 function orderFirebaseKey(order){const raw=ordersRaw();if(Array.isArray(raw)){const i=raw.indexOf(order);return i>=0?String(i):''}return order?.__fbKey||Object.entries(raw||{}).find(([id,x])=>x===order||String(x?.orderId||x?.id||'')===String(order?.orderId||order?.id||''))?.[0]||String(order?.orderId||order?.id||'');}
 function fullItemsHtml(items){if(!items.length)return '<div class="empty">No item details found.</div>';return '<div class="mf-order-items-grid">'+items.map(it=>{const src=(itemProduct(it)?.mediaUrls||[])[0]||it.imageUrl||it.image||it.img||itemProduct(it)?.image||'';return '<div class="mf-order-item">'+(src?'<img src="'+e(src)+'" loading="lazy">':'<div style="height:70px;border-radius:9px;background:#eef2ef;display:grid;place-items:center;font-size:9px">No image</div>')+'<b>'+e(itemName(it))+'</b><small>Qty '+itemQty(it)+(unitOf(it)?' • '+e(unitOf(it)):'')+' • ₹'+itemPrice(it).toLocaleString('en-IN')+'</small></div>'}).join('')+'</div>';}
-function fullOrderV10(o){const its=itemsOf(o),bd=o.billBreakdown||{},total=Number(bd.grandTotal??o.totalAmount??o.total??0);return '<div class="section"><h3>Customer</h3><div class="muted"><b>'+e(o.receiverName||o.customerName||o.name||'Customer')+'</b><br>'+e(o.receiverPhone||o.customerPhone||o.phone||'')+'<br>'+e(o.email||'')+'</div></div><div class="section"><h3>Delivery Address</h3><div class="muted">'+e(o.addressType||'Address')+'<br>'+e(o.deliveryAddress||o.address||'Address not provided')+'<br>'+e([o.deliveryAreaOnly||o.area,o.deliveryCity||o.city].filter(Boolean).join(' • '))+'</div></div><div class="section"><h3>Products Breakdown ('+its.length+')</h3>'+fullItemsHtml(its)+'</div><div class="section"><h3>Order Information</h3><div class="muted">Order ID: <b>'+e(o.orderId||o.id||'')+'</b><br>Date & Time: '+e(o.orderDate||o.createdAt||'')+'<br>Status: '+e(o.orderStatus||'Placed')+'<br>Payment: '+e(o.paymentMethod||'')+' • '+e(o.paymentStatus||'')+'<br>Customer note: '+e(o.note||o.notes||o.instructions||'—')+'</div></div><div class="section"><h3>Bill Summary</h3><div class="muted">Items: ₹'+Number(bd.itemsTotal||0).toLocaleString('en-IN')+'<br>Delivery: ₹'+Number(bd.deliveryCharge||0).toLocaleString('en-IN')+'<br>Handling: ₹'+Number(bd.handlingCharge||0).toLocaleString('en-IN')+'<br>COD Extra: ₹'+Number(bd.codExtraCharge||0).toLocaleString('en-IN')+'<br>Tip: ₹'+Number(bd.deliveryTip||0).toLocaleString('en-IN')+'<br><b style="font-size:19px">Grand Total: ₹'+total.toLocaleString('en-IN')+'</b></div></div><div class="section"><h3>Raw Order Data</h3><div class="jsonbox">'+e(JSON.stringify(o,null,2))+'</div></div>'}
+function fullOrderV10(o){const its=itemsOf(o),bd=o.billBreakdown||{},total=Number(bd.grandTotal??o.totalAmount??o.total??0);return '<div class="section"><h3>Customer</h3><div class="muted"><b>'+e(o.receiverName||o.customerName||o.name||'Customer')+'</b><br>'+e(o.receiverPhone||o.customerPhone||o.phone||'')+'<br>'+e(o.email||'')+'</div></div><div class="section"><h3>Delivery Address</h3><div class="muted">'+e(o.addressType||'Address')+'<br>'+e(o.deliveryAddress||o.address||'Address not provided')+'<br>'+e([o.deliveryAreaOnly||o.area,o.deliveryCity||o.city].filter(Boolean).join(' • '))+'</div></div><div class="section"><h3>Products Breakdown ('+its.length+')</h3>'+fullItemsHtml(its)+'</div><div class="section"><h3>Order Information</h3><div class="muted">Order ID: <b>'+e(o.orderId||o.id||'')+'</b><br>Date & Time: '+e(o.orderDate||o.createdAt||'')+'<br>Status: '+e(o.orderStatus||'Placed')+'<br>Payment: '+e(o.paymentMethod||'')+' • '+e(o.paymentStatus||'')+'<br>Customer note: '+e(o.note||o.notes||o.instructions||'—')+'</div></div><div class="section"><h3>Bill Summary</h3><div class="muted">Items: ₹'+Number(bd.itemsTotal||0).toLocaleString('en-IN')+'<br>Delivery: ₹'+Number(bd.deliveryCharge||0).toLocaleString('en-IN')+(Number(bd.handlingCharge||0)>0?'<br>Handling: ₹'+Number(bd.handlingCharge||0).toLocaleString('en-IN'):'')+'<br>COD Extra: ₹'+Number(bd.codExtraCharge||0).toLocaleString('en-IN')+'<br>Tip: ₹'+Number(bd.deliveryTip||0).toLocaleString('en-IN')+'<br><b style="font-size:19px">Grand Total: ₹'+total.toLocaleString('en-IN')+'</b></div></div><div class="section"><h3>Raw Order Data</h3><div class="jsonbox">'+e(JSON.stringify(o,null,2))+'</div></div>'}
 window.renderOrders=function(){const o=orders().sort((a,b)=>Number(b.timestamp||b.createdAt||0)-Number(a.timestamp||a.createdAt||0)),q=String(S.orderSearch||'').toLowerCase(),f=o.filter(x=>!q||String(x.orderId||x.id||'').toLowerCase().includes(q)||String(x.receiverName||x.customerName||x.name||'').toLowerCase().includes(q)||String(x.receiverPhone||x.customerPhone||x.phone||'').includes(q));document.getElementById('view').innerHTML='<div class="section"><div class="section-head"><div><h3>Orders & Cancellations</h3><p>हर order में product image, name, quantity, gram/unit, price और पूरा bill breakdown.</p></div><span class="chip">'+f.length+'</span></div><div class="searchbar"><input placeholder="Search order ID, customer name or phone…" value="'+e(S.orderSearch||'')+'" oninput="S.orderSearch=this.value;render()"></div>'+f.map(o=>{const idv=o.orderId||o.id||o.__fbKey||'Order',its=itemsOf(o),status=o.orderStatus||'Placed',total=Number(o.billBreakdown?.grandTotal??o.totalAmount??o.total??0),mk=isMarked(idv);return '<div class="order-card '+(mk?'mf-marked':'')+'"><div class="order-top"><div><div class="order-id">'+e(idv)+'</div><div class="muted">'+e(o.orderDate||'')+'</div></div><span class="chip '+(status==='Cancelled'?'red':status==='Delivered'?'':'amber')+'">'+e(status)+'</span></div><div class="order-customer">'+e(o.receiverName||o.customerName||o.name||'Customer')+' • '+e(o.receiverPhone||o.customerPhone||o.phone||'')+'</div><div class="order-address">'+e(o.deliveryAddress||o.address||'No address')+'</div>'+fullItemsHtml(its)+'<div class="order-total">₹'+total.toLocaleString('en-IN')+'</div><div class="muted">'+e(o.paymentMethod||'')+' • '+e(o.paymentStatus||'')+'</div><select class="status-select" onchange="changeOrderStatus(\''+__eq(encodeURIComponent(idv))+'\',this.value)">'+['Placed','Confirmed','Packed','Out for Delivery','Delivered','Cancelled'].map(s=>'<option '+(s===status?'selected':'')+'>'+s+'</option>').join('')+'</select><div class="actions" style="margin-top:8px"><button class="btn small" onclick="orderDetailsV10(\''+__eq(encodeURIComponent(idv))+'\')">Full Details</button><button class="btn '+(mk?'amber':'green')+' small" onclick="toggleMarkedOrder(\''+__ej(idv)+'\')">'+(mk?'Unmark':'✓ Mark')+'</button>'+(status!=='Cancelled'?'<button class="btn red small" onclick="cancelOrder(\''+__eq(encodeURIComponent(idv))+'\')">Cancel</button>':'')+'<button class="btn red small" onclick="deleteOrderV10(\''+__eq(encodeURIComponent(idv))+'\')">Delete</button></div></div>'}).join('')||'<div class="empty">No orders found.</div>'+'</div>'};
 window.orderDetailsV10=function(enc){const idv=decodeURIComponent(enc),o=orders().find(x=>String(x.orderId||x.id||x.__fbKey)===String(idv));if(!o)return;openSheet('Order '+idv,fullOrderV10(o)+'<button class="btn red full" onclick="deleteOrderV10(\''+__eq(encodeURIComponent(idv))+'\')">Delete Order History</button><button class="btn green full" onclick="closeSheet()">Close</button>')};
 window.deleteOrderV10=async function(enc){const idv=decodeURIComponent(enc);if(!confirm('Delete order '+idv+' permanently from order history?'))return;const raw=ordersRaw();let fb='';if(Array.isArray(raw)){fb=String(raw.findIndex(x=>String(x?.orderId||x?.id)===String(idv)));if(fb==='-1')fb=''}else{fb=Object.entries(raw||{}).find(([id,x])=>String(x?.orderId||x?.id||id)===String(idv))?.[0]||k(idv)}if(!fb){notify('Order record not found','error');return}try{await db.ref('orders/'+fb).remove();try{await db.ref('admin/orders/'+k(idv)).remove()}catch(e){}notify('Order history deleted','success');closeSheet();render()}catch(err){console.error(err);notify('Order delete failed','error')}};
@@ -2555,7 +2560,7 @@ window.renderOrders=function(){
  document.getElementById('view').innerHTML='<div class="section"><div class="section-head"><div><h3>Orders & Cancellations</h3><p>हर order का पूरा readable breakdown: product, quantity, gram/unit, price, customer, address और bill.</p></div><span class="chip">'+f.length+'</span></div><div class="searchbar"><input placeholder="Search order ID, customer name or phone…" value="'+E(S.orderSearch||'')+'" oninput="S.orderSearch=this.value;render()"></div>'+f.map(o=>{const idv=o.orderId||o.id||o.__fbKey||'Order',its=orderItems(o),status=o.orderStatus||'Placed',total=Number(o.billBreakdown?.grandTotal??o.totalAmount??o.total??0);return '<div class="order-card"><div class="order-top"><div><div class="order-id">'+E(idv)+'</div><div class="muted">'+E(o.orderDate||'')+'</div></div><span class="chip '+(status==='Cancelled'?'red':status==='Delivered'?'':'amber')+'">'+E(status)+'</span></div><div class="order-customer">'+E(o.receiverName||o.customerName||o.name||'Customer')+' • '+E(o.receiverPhone||o.customerPhone||o.phone||'')+'</div><div class="order-address">'+E(o.deliveryAddress||o.address||'No address')+'<br>'+E([o.deliveryAreaOnly||o.area,o.deliveryCity||o.city].filter(Boolean).join(' • '))+'</div>'+fullItems(its)+'<div class="order-total">₹'+total.toLocaleString('en-IN')+'</div><div class="muted">'+E(o.paymentMethod||'')+' • '+E(o.paymentStatus||'')+'</div><select class="status-select" onchange="changeOrderStatus(\''+__eq(encodeURIComponent(idv))+'\',this.value)">'+['Placed','Confirmed','Packed','Out for Delivery','Delivered','Cancelled'].map(s=>'<option '+(s===status?'selected':'')+'>'+s+'</option>').join('')+'</select><div class="actions" style="margin-top:8px"><button type="button" class="btn blue small" onclick="orderDetailsV11(\''+__eq(encodeURIComponent(idv))+'\')">Open Full Details</button>'+(status!=='Cancelled'?'<button type="button" class="btn red small" onclick="cancelOrder(\''+__eq(encodeURIComponent(idv))+'\')">Cancel</button>':'')+'<button type="button" class="btn red small mf-v11-delete" onclick="deleteOrderV11(\''+__eq(encodeURIComponent(idv))+'\')">Delete History</button></div></div>'}).join('')||'<div class="empty">No orders found.</div>'+'</div>';
 };
 function orderFind(idv){return orderList().find(x=>String(x.orderId||x.id||x.__fbKey)===String(idv));}
-window.orderDetailsV11=function(enc){const idv=decodeURIComponent(enc),o=orderFind(idv);if(!o){notify('Order details not found','error');return}const bd=o.billBreakdown||{},items=orderItems(o),phone=o.receiverPhone||o.customerPhone||o.phone||'',r=findUserByPhone(phone),email=firstEmail(o.email,r.u?.email,r.c?.profile?.email,r.c?.email),addr=o.deliveryAddress||o.address||r.address?.address||'Address not provided',city=cityFor(phone,o),area=areaFor(phone,o);openSheet('Order '+idv,'<div class="section"><h3>Customer</h3><div class="muted"><b>'+E(o.receiverName||o.customerName||o.name||nameFor(phone,o))+'</b><br>'+E(phoneFor(phone,o))+(email?'<br>'+E(email):'')+'</div></div><div class="section"><h3>Delivery Address</h3><div class="muted">'+E(o.addressType||r.address?.type||'Address')+'<br>'+E(addr)+'<br>'+E([area,city].filter(Boolean).join(' • '))+'</div></div><div class="section"><h3>Products Breakdown ('+items.length+')</h3>'+fullItems(items)+'</div><div class="section"><h3>Order Information</h3><div class="muted">Order ID: <b>'+E(o.orderId||o.id||idv)+'</b><br>Date & Time: '+E(o.orderDate||o.createdAt||'')+'<br>Status: '+E(o.orderStatus||'Placed')+'<br>Payment: '+E(o.paymentMethod||'')+' • '+E(o.paymentStatus||'')+'<br>Customer note: '+E(o.note||o.notes||o.instructions||'—')+'</div></div><div class="section"><h3>Bill Summary</h3><div class="muted">Items: ₹'+Number(bd.itemsTotal||0).toLocaleString('en-IN')+'<br>Delivery: ₹'+Number(bd.deliveryCharge||0).toLocaleString('en-IN')+'<br>Handling: ₹'+Number(bd.handlingCharge||0).toLocaleString('en-IN')+'<br>COD Extra: ₹'+Number(bd.codExtraCharge||0).toLocaleString('en-IN')+'<br>Tip: ₹'+Number(bd.deliveryTip||0).toLocaleString('en-IN')+'<br><b style="font-size:19px">Grand Total: ₹'+Number(bd.grandTotal??o.totalAmount??o.total??0).toLocaleString('en-IN')+'</b></div></div><div class="section"><h3>Raw Order Data</h3><div class="jsonbox">'+E(JSON.stringify(o,null,2))+'</div></div><button type="button" class="btn red full" onclick="deleteOrderV11(\''+__eq(encodeURIComponent(idv))+'\')">Delete Order History</button><button type="button" class="btn green full" onclick="closeSheet()">Close</button>')};
+window.orderDetailsV11=function(enc){const idv=decodeURIComponent(enc),o=orderFind(idv);if(!o){notify('Order details not found','error');return}const bd=o.billBreakdown||{},items=orderItems(o),phone=o.receiverPhone||o.customerPhone||o.phone||'',r=findUserByPhone(phone),email=firstEmail(o.email,r.u?.email,r.c?.profile?.email,r.c?.email),addr=o.deliveryAddress||o.address||r.address?.address||'Address not provided',city=cityFor(phone,o),area=areaFor(phone,o);openSheet('Order '+idv,'<div class="section"><h3>Customer</h3><div class="muted"><b>'+E(o.receiverName||o.customerName||o.name||nameFor(phone,o))+'</b><br>'+E(phoneFor(phone,o))+(email?'<br>'+E(email):'')+'</div></div><div class="section"><h3>Delivery Address</h3><div class="muted">'+E(o.addressType||r.address?.type||'Address')+'<br>'+E(addr)+'<br>'+E([area,city].filter(Boolean).join(' • '))+'</div></div><div class="section"><h3>Products Breakdown ('+items.length+')</h3>'+fullItems(items)+'</div><div class="section"><h3>Order Information</h3><div class="muted">Order ID: <b>'+E(o.orderId||o.id||idv)+'</b><br>Date & Time: '+E(o.orderDate||o.createdAt||'')+'<br>Status: '+E(o.orderStatus||'Placed')+'<br>Payment: '+E(o.paymentMethod||'')+' • '+E(o.paymentStatus||'')+'<br>Customer note: '+E(o.note||o.notes||o.instructions||'—')+'</div></div><div class="section"><h3>Bill Summary</h3><div class="muted">Items: ₹'+Number(bd.itemsTotal||0).toLocaleString('en-IN')+'<br>Delivery: ₹'+Number(bd.deliveryCharge||0).toLocaleString('en-IN')+(Number(bd.handlingCharge||0)>0?'<br>Handling: ₹'+Number(bd.handlingCharge||0).toLocaleString('en-IN'):'')+'<br>COD Extra: ₹'+Number(bd.codExtraCharge||0).toLocaleString('en-IN')+'<br>Tip: ₹'+Number(bd.deliveryTip||0).toLocaleString('en-IN')+'<br><b style="font-size:19px">Grand Total: ₹'+Number(bd.grandTotal??o.totalAmount??o.total??0).toLocaleString('en-IN')+'</b></div></div><div class="section"><h3>Raw Order Data</h3><div class="jsonbox">'+E(JSON.stringify(o,null,2))+'</div></div><button type="button" class="btn red full" onclick="deleteOrderV11(\''+__eq(encodeURIComponent(idv))+'\')">Delete Order History</button><button type="button" class="btn green full" onclick="closeSheet()">Close</button>')};
 window.deleteOrderV11=async function(enc){const idv=decodeURIComponent(enc);if(!confirm('Remove order '+idv+' from the admin order list?\n\nThe customer will still see this order in their own Order History — this only clears it from the admin panel.'))return;try{await db.ref('admin_ui/hiddenOrders/'+KEY(idv)).set(true);try{await db.ref('admin_ui/markedOrders/'+KEY(idv)).remove()}catch(e){}notify('Order removed from admin view','success');closeSheet();render()}catch(err){console.error(err);notify('Order removal failed','error')}};
 
 /* Ratings: Google email only in heading; customer identity comes from selected address/profile. */
@@ -3447,7 +3452,7 @@ var DEF={
   '**Replacement/Refund:** If an item is damaged, wrong, missing or expired, raise a complaint within 72 hours of delivery from Profile \u2192 Raise Complaint / Issue with photos. We will replace the item or refund it after verification.\n\n'+
   '**Eligible Items:** Damaged, incorrect, missing, or expired packaged groceries. (Note: Fresh vegetables/fruits/dairy must be inspected upon delivery).\n\n'+
   '**Refund:** Online payments are refunded to the original payment method within 5\u20137 working days depending on your bank/payment provider. COD refunds will be issued via bank transfer or wallet/store credit.\n\n'+
-  '**Failed Payments:** If money is deducted but no order is created, it will be refunded automatically by Cashfree/bank or after manual verification.'},
+  '**Failed Payments:** If money is deducted but no order is created, it will be refunded automatically by the payment gateway/bank or after manual verification.'},
  contact:{label:'Contact Us',title:'Contact Us',body:
   '**GoMandii \u2014 Kolkata, West Bengal, India.**\n\n'+
   'Email: gomandi907@gmail.com / support@gomandi.store\nPhone: +91 8282832737 (Working Hours: 8:00 AM - 10:00 PM)\n\n'+
@@ -6734,6 +6739,184 @@ window.gmAutoPrev=function(){if(ST.busy||!ST.cfg)return;var c=read();ST.busy=tru
 window.gmAutoRun=function(){if(ST.busy||!ST.cfg)return;if(!confirm('Abhi apne aap wale notification chalu karein? Jinko rule ke hisaab se jana hai unhi ko jayega.'))return;var c=read();ST.busy=true;call({op:'set',cfg:c}).then(function(){return call({op:'run'})}).then(function(j){ST.busy=false;if(j&&j.ok){ST.cfg=c;Nn('Ho gaya ✓ — '+j.sent+' customer ko gaya');ST.prev=null;load()}else Nn((j&&j.error)||'Nahi hua','error')}).catch(function(e){ST.busy=false;Nn(e.message,'error')})};
 var prev=window.render;
 window.render=function(){if(onTab()){try{draw();if(!ST.cfg)load()}catch(e){console.error(e)}return}return prev.apply(this,arguments)};
+})();
+</script>
+<script type="text/plain" data-mf-gated id="gm-admin-weather">
+(function(){
+"use strict";
+var PATH="app_settings/weather";
+var CONDS=[["sun","Sunny (din)"],["night","Clear night (raat)"],["cloud","Cloudy"],["rain","Rain"],["storm","Thunderstorm"],["fog","Fog / Haze"],["snow","Snow"]];
+var DEFC={sun:["#f39200","#e65100"],night:["#1f2f55","#0d1730"],cloud:["#6f8aa6","#4c6480"],rain:["#37506e","#1d2f47"],storm:["#2c3446","#14192a"],fog:["#8a94a0","#66717e"],snow:["#7aa6c9","#55809f"]};
+/* [path, label, type, default, hint, extra] */
+var G=[
+ ["Main switches",[
+  ["enabled","Weather ON (poora weather feature)","bool",true,"OFF karne par app me weather bar, page aur menu kuch nahi dikhega."],
+  ["userCanToggle","Customer apne se weather ON/OFF kar sake","bool",true,"OFF karoge to customer ke settings me toggle nahi aayega."],
+  ["strip.show","Home par weather bar dikhao","bool",true,"Upar se slide hone wali chhoti weather bar."],
+  ["strip.tapOpens","Bar par tap karne se weather page khule","bool",true,""],
+  ["page.enabled","Weather page + Profile menu dikhao","bool",true,"Profile me 'Weather' option aur poora weather page."],
+  ["lite","Low-end phone mode","select","auto","auto = kamzor phone pe apne aap halka mode. on = sab ke liye halka. off = sab ke liye full animation.",[["auto","Auto"],["on","Always light"],["off","Always full"]]]
+ ]],
+ ["Timing (kab aur kitni der)",[
+  ["strip.firstDelaySec","App khulne ke kitne second baad pehli baar dikhe","num",3,"seconds",[0,60,1]],
+  ["strip.showSec","Bar kitni der dikhe","num",8,"seconds",[2,60,1]],
+  ["strip.everySec","Dobara kitne second baad aaye","num",180,"seconds (180 = 3 minute)",[10,3600,5]],
+  ["strip.refreshMin","Mausam ka data kitne minute me naya ho","num",10,"minutes",[1,120,1]],
+  ["strip.slideMs","Slide hone ki speed","num",600,"milliseconds (kam = tez)",[150,2000,50]],
+  ["strip.hideScrollPx","Page itna scroll ho to bar hat jaye","num",40,"pixels",[0,400,5]]
+ ]],
+ ["Size, text aur spacing (pixel level)",[
+  ["strip.heightPx","Bar ki height","num",56,"px (phone ke upar wali patti alag se judti hai)",[36,140,1]],
+  ["strip.tempPx","Temperature ka font size","num",24,"px",[12,64,1]],
+  ["strip.labelPx","Condition text (Rain/Sunny) font size","num",13,"px",[8,30,1]],
+  ["strip.subPx","Chhota text (Humidity) font size","num",12,"px",[8,26,1]],
+  ["strip.iconPx","Icon size","num",38,"px",[16,90,1]],
+  ["strip.padX","Left-right gap","num",16,"px",[0,60,1]],
+  ["strip.gapPx","Icon aur text ke beech gap","num",12,"px",[0,40,1]],
+  ["strip.zigzagPx","Zigzag edge ki gehrai","num",5,"px (0 = seedha edge)",[0,14,1]],
+  ["strip.zigzagW","Zigzag daant ki chaudai","num",10,"px",[4,40,1]],
+  ["strip.textColor","Text ka rang","color","#ffffff",""],
+  ["strip.showHumidity","Humidity dikhao","bool",true,""],
+  ["strip.humidityText","Humidity ka naam","text","Humidity","jaise: Humidity / Nami"],
+  ["strip.showFeels","Feels-like temperature dikhao","bool",false,""],
+  ["strip.feelsText","Feels-like ka naam","text","Feels like",""],
+  ["strip.showWind","Hawa ki speed dikhao","bool",false,""],
+  ["strip.windText","Hawa ka naam","text","Wind",""]
+ ]],
+ ["Barish / baraf ki animation",[
+  ["strip.fx","Barish / baraf animation ON","bool",true,"Kamzor phone par 'Low-end mode' me ye apne aap band rehti hai."],
+  ["strip.fxCount","Boondon ki ginti","num",46,"jyada = ghani barish",[4,120,1]],
+  ["strip.fxSpeed","Girne ki speed","num",1,"1 = normal, 2 = double",[0.3,3,0.1]]
+ ]],
+ ["Location (kahan ka mausam)",[
+  ["cityName","Sabke liye ek hi shehar (khali = customer ki apni location)","text","","Upar 'Find city' se shehar chuno, naam aur lat/lon apne aap bhar jayenge."],
+  ["cityLat","Latitude","text","","jaise 22.5726"],
+  ["cityLon","Longitude","text","","jaise 88.3639"]
+ ]],
+ ["Test condition (sirf jaanchne ke liye)",[
+  ["forceCond","Asli mausam ki jagah ye dikhao","select","","Test ke baad 'Auto' wapas karo, warna sab customer ko yehi dikhega.",[["","Auto (asli mausam)"]].concat(CONDS)]
+ ]],
+ ["Weather page (customer app)",[
+  ["page.menuText","Profile menu me naam","text","Weather",""],
+  ["page.tips","Aaj ki salah (chhatri, kapde sukhao...)","bool",true,""],
+  ["page.aqi","Hawa ki quality (AQI)","bool",true,""],
+  ["page.hourly","Ghante-ghante ka mausam","bool",true,""],
+  ["page.daily","7 din ka forecast","bool",true,""],
+  ["page.details","'View details' (UV, hawa, pressure, sunrise...)","bool",true,""],
+  ["page.search","Customer shehar badal sake","bool",true,""],
+  ["page.attribution","Neeche chhota credit text","text","Weather data by Open-Meteo.com","Provider badalne par yahan naam badal dena."]
+ ]]
+];
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fid(p){return"wx_"+p.replace(/\./g,"_")}
+function get(o,p){var a=p.split("."),c=o;for(var i=0;i<a.length;i++){if(c==null)return undefined;c=c[a[i]]}return c}
+function cur(){try{return(data("app_settings")||{}).weather||{}}catch(e){return{}}}
+var dirty=false,sel="rain";
+function onTab(){return typeof S!=="undefined"&&S.tab==="weather"}
+function fieldHtml(f,cfg){
+  var p=f[0],t=f[2],d=f[3],v=get(cfg,p);if(v===undefined)v=d;
+  var id=fid(p),h='<div class="field"><label for="'+id+'">'+esc(f[1])+'</label>';
+  if(t==="bool")return'<div class="toggle"><span><b>'+esc(f[1])+'</b>'+(f[4]?'<br><small style="color:var(--muted);font-size:10px">'+esc(f[4])+'</small>':'')+'</span><label class="mf-switch"><input id="'+id+'" type="checkbox" '+(v===false?"":v?"checked":"")+' onchange="gmWxAdChg()"><span></span></label></div>';
+  if(t==="num"){var x=f[5]||[0,9999,1];h+='<input id="'+id+'" type="number" inputmode="decimal" min="'+x[0]+'" max="'+x[1]+'" step="'+x[2]+'" value="'+esc(v)+'" oninput="gmWxAdChg()">'}
+  else if(t==="color")h+='<input id="'+id+'" type="color" value="'+esc(v||d)+'" oninput="gmWxAdChg()">';
+  else if(t==="select")h+='<select id="'+id+'" onchange="gmWxAdChg()">'+f[5].map(function(o){return'<option value="'+esc(o[0])+'" '+(String(v)===String(o[0])?"selected":"")+'>'+esc(o[1])+'</option>'}).join("")+'</select>';
+  else h+='<input id="'+id+'" value="'+esc(v)+'" oninput="gmWxAdChg()" autocomplete="off">';
+  if(f[4])h+='<div style="font-size:10px;color:var(--muted);margin-top:4px">'+esc(f[4])+'</div>';
+  return h+'</div>'}
+function colorsHtml(cfg){
+  var h='<div class="section"><div class="section-head"><div><h3>Rang aur text (har mausam ke liye)</h3><p>Har condition ka gradient (do rang) aur chahe to apna text.</p></div></div>';
+  CONDS.forEach(function(c){var k=c[0],cv=(get(cfg,"colors."+k)||DEFC[k]),lb=get(cfg,"labels."+k)||"";
+    h+='<div class="field"><label>'+esc(c[1])+'</label><div class="two" style="grid-template-columns:auto auto 1fr;align-items:center"><input type="color" id="wx_colors_'+k+'_0" value="'+esc(cv[0])+'" oninput="gmWxAdChg()"><input type="color" id="wx_colors_'+k+'_1" value="'+esc(cv[1])+'" oninput="gmWxAdChg()"><input id="wx_labels_'+k+'" value="'+esc(lb)+'" placeholder="Apna text (khali = default)" oninput="gmWxAdChg()"></div></div>'});
+  return h+'</div>'}
+function draw(){
+  var v=document.getElementById("view");if(!v)return;
+  var cfg=cur(),h='<div class="notice">Yahan se customer app ka weather poora control hota hai: kab dikhe, kitna bada, kaunsa rang, kaunsa text, kaunsa shehar. Neeche Save dabate hi sab customers ke app me kuch second me badal jata hai (APK dobara banane ki zarurat nahi). Jis field ko khali chhodoge uska default chalega.</div>';
+  h+='<div class="section"><div class="section-head"><div><h3>Live preview</h3><p>Aap jo badloge wo yahin turant dikhega.</p></div></div><div id="wx_prev_tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div><div id="wx_prev" style="background:#f3f3f3;border-radius:12px;padding:0 0 14px;overflow:hidden"></div></div>';
+  G.forEach(function(g){
+    h+='<div class="section"><div class="section-head"><div><h3>'+esc(g[0])+'</h3></div></div>';
+    if(g[0].indexOf("Location")===0){
+      h+='<div class="field"><label>Find city</label><div style="display:flex;gap:8px"><input id="wx_find" placeholder="Shehar ka naam likho (jaise Kolkata)" autocomplete="off" style="flex:1"><button class="btn blue small" type="button" onclick="gmWxAdFind()">Find</button></div><div id="wx_find_res"></div></div>'}
+    g[1].forEach(function(f){h+=fieldHtml(f,cfg)});
+    h+='</div>';
+    if(g[0].indexOf("Barish")===0)h+=colorsHtml(cfg)});
+  h+='<div class="section"><button class="btn green full" onclick="gmWxAdSave()">Save Weather Settings</button><button class="btn red full" style="margin-top:8px" onclick="gmWxAdReset()">Sab default par wapas (Reset)</button></div>';
+  h+='<div id="wx_root"></div>';
+  v.innerHTML=h;dirty=false;prevTabs();prev()}
+function prevTabs(){var b=document.getElementById("wx_prev_tabs");if(!b)return;b.innerHTML=CONDS.map(function(c){return'<button type="button" class="btn small '+(c[0]===sel?"green":"blue")+'" onclick="gmWxAdSel(\''+c[0]+'\')">'+esc(c[1])+'</button>'}).join("")}
+function rv(p,d){var e=document.getElementById(fid(p));if(!e)return d;if(e.type==="checkbox")return e.checked;var x=e.value;return x===""?d:x}
+function rn(p,d){var x=Number(rv(p,d));return isFinite(x)?x:d}
+function prev(){
+  var b=document.getElementById("wx_prev");if(!b)return;
+  var h=rn("strip.heightPx",56),z=Math.max(0,Math.min(14,rn("strip.zigzagPx",5))),zw=Math.max(4,rn("strip.zigzagW",10)),k=sel,c0=(document.getElementById("wx_colors_"+k+"_0")||{}).value||DEFC[k][0],c1=(document.getElementById("wx_colors_"+k+"_1")||{}).value||DEFC[k][1];
+  var lab=((document.getElementById("wx_labels_"+k)||{}).value)||({sun:"Sunny",night:"Clear night",cloud:"Cloudy",rain:"Rain",storm:"Thunderstorm",fog:"Hazy",snow:"Snow"})[k];
+  var svg="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='"+zw+"' height='"+z+"'%3E%3Cpath d='M0 0L"+(zw/2)+" "+z+"L"+zw+" 0Z'/%3E%3C/svg%3E\")";
+  var mask=z?("linear-gradient(#000,#000) 0 0/100% calc(100% - "+z+"px) no-repeat,"+svg+" 0 100%/"+zw+"px "+z+"px repeat-x"):"none";
+  var ic=rn("strip.iconPx",38),sub=[];
+  if(rv("strip.showHumidity",true))sub.push(esc(rv("strip.humidityText","Humidity"))+" 71%");
+  if(rv("strip.showFeels",false))sub.push(esc(rv("strip.feelsText","Feels like"))+" 20°");
+  if(rv("strip.showWind",false))sub.push(esc(rv("strip.windText","Wind"))+" 6 km/h");
+  var em={sun:"☀️",night:"🌙",cloud:"☁️",rain:"🌧️",storm:"⛈️",fog:"🌫️",snow:"❄️"}[k];
+  b.innerHTML='<div style="height:'+h+'px;box-sizing:border-box;display:flex;align-items:center;gap:'+rn("strip.gapPx",12)+'px;padding:0 '+rn("strip.padX",16)+'px '+z+'px;color:'+esc(rv("strip.textColor","#ffffff"))+';background:linear-gradient(100deg,'+c0+','+c1+');-webkit-mask:'+mask+';mask:'+mask+'"><span style="font-size:'+ic*0.8+'px;line-height:1">'+em+'</span><b style="font-size:'+rn("strip.tempPx",24)+'px;font-weight:800;letter-spacing:-.5px">18°C</b><div style="font-size:'+rn("strip.subPx",12)+'px;line-height:1.3"><b style="display:block;font-size:'+rn("strip.labelPx",13)+'px">'+esc(lab)+'</b>'+sub.join(" · ")+'</div></div><div style="padding:14px 14px 0;font-size:11px;color:#777">Ye aapke app ki weather bar ka namuna hai. (Asli app me animation bhi chalegi.)</div>'}
+window.gmWxAdChg=function(){dirty=true;prev()};
+window.gmWxAdSel=function(k){sel=k;prevTabs();prev()};
+function setp(o,path,val){var a=path.split("."),c=o;for(var i=0;i<a.length-1;i++){if(c[a[i]]==null)c[a[i]]={};c=c[a[i]]}c[a[a.length-1]]=val}
+function collect(){
+  var o={};
+  G.forEach(function(g){g[1].forEach(function(f){
+    var e=document.getElementById(fid(f[0]));if(!e)return;var t=f[2],val;
+    if(t==="bool")val=!!e.checked;
+    else if(t==="num"){if(e.value==="")return;val=Number(e.value);if(!isFinite(val))return;var x=f[5]||[0,9999,1];val=Math.max(x[0],Math.min(x[1],val))}
+    else{val=String(e.value).trim();if(f[0]==="cityLat"||f[0]==="cityLon"){if(val==="")return;val=Number(val);if(!isFinite(val))return}}
+    setp(o,f[0],val)})});
+  CONDS.forEach(function(c){var k=c[0];o.colors=o.colors||{};o.colors[k]=[document.getElementById("wx_colors_"+k+"_0").value,document.getElementById("wx_colors_"+k+"_1").value];o.labels=o.labels||{};o.labels[k]=String(document.getElementById("wx_labels_"+k).value||"").trim()});
+  if(o.cityName===""){delete o.cityName;delete o.cityLat;delete o.cityLon}
+  o.updatedAt=firebase.database.ServerValue.TIMESTAMP;
+  return o}
+window.gmWxAdSave=function(){
+  var o=collect();
+  if(o.cityName&&(o.cityLat===undefined||o.cityLon===undefined)){notify("Shehar chuna hai to latitude aur longitude bhi chahiye. 'Find city' use karo.","error");return}
+  if(o.forceCond&&!confirm("Test condition ON hai. Sab customers ko wahi mausam dikhega. Phir bhi save karein?"))return;
+  db.ref(PATH).set(o).then(function(){dirty=false;notify("Weather settings save ho gayi. Customers ko kuch second me dikhengi.")}).catch(function(e){notify("Save nahi hua: "+e.message,"error")})};
+window.gmWxAdReset=function(){
+  if(!confirm("Sab weather settings default par wapas karein?"))return;
+  db.ref(PATH).remove().then(function(){dirty=false;notify("Default settings wapas aa gayi.");draw()}).catch(function(e){notify("Nahi hua: "+e.message,"error")})};
+function base(){var b=location.origin;try{var c=JSON.parse(localStorage.getItem("gm_push_cfg")||"{}");if(c.url)b=String(c.url).replace(/\/+$/,"").replace(/\/api\/notify-order$/,"")}catch(e){}return b}
+window.gmWxAdFind=function(){
+  var q=(document.getElementById("wx_find")||{}).value||"",box=document.getElementById("wx_find_res");if(q.trim().length<2||!box)return;
+  box.innerHTML='<div style="font-size:11px;color:var(--muted);padding:6px 0">Dhundh rahe hain...</div>';
+  fetch(base()+"/api/weather?q="+encodeURIComponent(q.trim())).then(function(r){return r.json()}).then(function(j){
+    var rs=(j&&j.results)||[];window.__wxRes=rs;
+    box.innerHTML=rs.length?rs.map(function(x,i){return'<div style="padding:9px 4px;border-bottom:1px solid var(--line);font-size:12px" onclick="gmWxAdPick('+i+')"><b>'+esc(x.name)+'</b> <span style="color:var(--muted)">'+esc([x.region,x.country].filter(Boolean).join(", "))+'</span></div>'}).join(""):'<div style="font-size:11px;color:var(--muted);padding:6px 0">Kuch nahi mila.</div>'
+  }).catch(function(){box.innerHTML='<div style="font-size:11px;color:var(--red);padding:6px 0">Search nahi ho paya. Internet dekho.</div>'})};
+window.gmWxAdPick=function(i){var x=(window.__wxRes||[])[i];if(!x)return;
+  document.getElementById("wx_cityName").value=x.name;document.getElementById("wx_cityLat").value=x.lat;document.getElementById("wx_cityLon").value=x.lon;
+  document.getElementById("wx_find_res").innerHTML='<div style="font-size:11px;color:var(--g);padding:6px 0">Chuna gaya: '+esc(x.name)+'. Ab Save dabao.</div>';dirty=true};
+/* nav + tab wiring (same pattern as the other admin sections) */
+try{tabs.weather="Weather Control"}catch(e){}
+function addNav(){
+  try{var nb=document.querySelector("#navsheet .navbox");if(!nb||document.getElementById("navWeather"))return;
+    var b=document.createElement("button");b.className="navbtn";b.id="navWeather";b.setAttribute("onclick","go('weather');closeNav()");b.textContent="⛅ Weather Control";
+    var ref=nb.querySelector('button[onclick*="appupdate"]');if(ref&&ref.nextSibling)nb.insertBefore(b,ref.nextSibling);else nb.appendChild(b)}catch(e){}}
+addNav();
+var prevRender=window.render;
+window.render=function(){
+  if(onTab()){
+    try{var act=document.activeElement,v=document.getElementById("view");
+      if(document.getElementById("wx_root")&&(dirty||(act&&v&&v.contains(act)&&/INPUT|SELECT|TEXTAREA/.test(act.tagName))))return;
+      draw()}catch(e){console.error(e)}
+    return}
+  return prevRender.apply(this,arguments)};
+})();
+</script>
+<script type="text/plain" data-mf-gated id="gm-admin-delcharge">
+(function(){
+try{tabs.delcharge='Customer Delivery Charge'}catch(e){}
+function onTab(){try{return S.tab==='delcharge'}catch(e){return false}}
+function addNav(){try{var nb=document.querySelector('#navsheet .navbox');if(!nb||document.getElementById('navDelCharge'))return;var b=document.createElement('button');b.className='navbtn';b.id='navDelCharge';b.setAttribute('onclick',"go('delcharge');closeNav()");b.textContent='\uD83D\uDE9A Customer Delivery Charge';var ref=nb.querySelector('button[onclick*="deliverycontrol"]');if(ref&&ref.nextSibling)nb.insertBefore(b,ref.nextSibling);else nb.appendChild(b)}catch(e){}}
+addNav();
+function draw(){var c=gmDelCfg();document.getElementById('view').innerHTML='<div class="section" id="gmDelCard"><div class="section-head"><div><h3>\uD83D\uDE9A Customer Delivery Charge</h3><p>Customer checkout mein yehi delivery charge dikhega. Items total free-delivery amount ya usse zyada ho to delivery FREE.</p></div></div><div class="field"><label>Delivery charge (\u20B9)</label><input id="gmDelFee" type="number" min="0" max="500" step="1" value="'+c.fee+'"></div><div class="field"><label>Free delivery when items total is at least (\u20B9)</label><input id="gmDelFree" type="number" min="0" step="1" value="'+c.freeAbove+'"></div><button class="btn green full" onclick="saveDeliveryCharge()">Save Delivery Charge</button></div>'}
+var prev=window.render;
+window.render=function(){if(onTab()){try{var a=document.activeElement;if(document.getElementById('gmDelCard')&&a&&/INPUT/.test(a.tagName))return;draw()}catch(e){console.error(e)}return}return prev.apply(this,arguments)};
 })();
 </script>
 </body>
