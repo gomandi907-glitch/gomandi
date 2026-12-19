@@ -9355,7 +9355,7 @@ function refreshPM(){
 
 /* ---------- build ---------- */
 var CSS='\
-#gmCk{position:fixed;left:0;top:0;width:100%;height:100%;z-index:1100;background:#f4f6fb;display:flex;flex-direction:column;transform:translateY(100%);visibility:hidden;transition:transform .28s cubic-bezier(.22,1,.36,1),visibility 0s linear .28s;font-family:inherit;color:#1c1c1c;-webkit-tap-highlight-color:transparent}\
+#gmCk{position:fixed;left:0;top:0;width:100%;height:100%;z-index:4150;background:#f4f6fb;display:flex;flex-direction:column;transform:translateY(100%);visibility:hidden;transition:transform .28s cubic-bezier(.22,1,.36,1),visibility 0s linear .28s;font-family:inherit;color:#1c1c1c;-webkit-tap-highlight-color:transparent}\
 #gmCk.on{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.22,1,.36,1),visibility 0s}\
 #gmCk *{box-sizing:border-box}\
 #gmCk .ck-head{flex:none;display:flex;align-items:center;gap:10px;padding:calc(10px + var(--gm-sb,0px)) 14px 10px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.08);position:relative;z-index:3}\
@@ -9499,6 +9499,11 @@ var CSS='\
 #gmCk .ck-pb .rw{display:flex;justify-content:space-between;font-size:17px;margin:12px 0}\
 #gmCk .ck-pb .rw b{font-weight:800}\
 #gmCk .ck-pb button{width:100%;border:0;border-top:1px solid #eceef5;background:#fff;color:#1b8a2f;font-size:18px;font-weight:700;padding:16px}\
+html.gm-ck-open #searchPage,html.gm-ck-open #productDetailFullScreen{z-index:4160!important}\
+html.gm-ck-open #voiceSearchModal{z-index:4170!important}\
+html.gm-ck-open #homeScreen,html.gm-ck-open #categoryPageDrawer,html.gm-ck-open #mfSheetGap{visibility:hidden!important}\
+html.gm-ck-open #homeScreen *{animation-play-state:paused!important}\
+.mf-ov:not(.show) *{animation-play-state:paused!important}\
 @keyframes ckpulse{0%{box-shadow:0 0 0 0 rgba(229,57,71,.45)}100%{box-shadow:0 0 0 14px rgba(229,57,71,0)}}\
 #gmCk .ck-rec.rec{animation:ckpulse 1s infinite}';
 
@@ -9797,7 +9802,7 @@ function openMine(){
   var cb=$("cartBar");if(cb)cb.style.display="none";
   var el=$("gmCk");renderAll();
   try{$("gmCkScroll").scrollTop=0}catch(e){}
-  el.classList.add("on");el.classList.add("active");
+  el.classList.add("on");el.classList.add("active");D.documentElement.classList.add("gm-ck-open");
   try{if(typeof window.gmPush==="function")window.gmPush("gmCk","page",function(){close()})}catch(e){}
   setTimeout(function(){PM=mirror();if(S.open&&!S.pay){var k=S.sel&&S.sel.key;pickDefaultKeep(k);renderAll()}},1200);
 }
@@ -9805,7 +9810,7 @@ function pickDefaultKeep(k){var m=null;PM.forEach(function(x){if(x.key===k&&!x.o
 function close(){
   if(!S.open&&!($("gmCk")&&$("gmCk").classList.contains("on")))return;
   S.open=false;S.pay=false;
-  var el=$("gmCk");if(el){el.classList.remove("on");el.classList.remove("active");var o=$("gmCkOv");if(o)o.classList.remove("on");var p=$("gmCkPop");if(p)p.classList.remove("on")}
+  var el=$("gmCk");if(el){el.classList.remove("on");el.classList.remove("active");D.documentElement.classList.remove("gm-ck-open");var o=$("gmCkOv");if(o)o.classList.remove("on");var p=$("gmCkPop");if(p)p.classList.remove("on")}
   try{if(V.holding)recStop()}catch(e){}
   try{if(typeof window.gmPopped==="function")window.gmPopped("gmCk")}catch(e){}
   try{updateCartUI()}catch(e){}
@@ -9817,7 +9822,7 @@ window.openCheckout=function(){
   if(!cartItems().length){try{showToast("Your cart is empty!","error")}catch(e){}return}
   try{openMine()}catch(e){
     try{console.warn("gm checkout fallback",e)}catch(x){}
-    S.open=false;var el=$("gmCk");if(el){el.classList.remove("on");el.classList.remove("active")}
+    S.open=false;D.documentElement.classList.remove("gm-ck-open");var el=$("gmCk");if(el){el.classList.remove("on");el.classList.remove("active")}
     if(typeof _oc==="function")return _oc.apply(this,arguments)
   }
 };
