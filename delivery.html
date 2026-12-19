@@ -2414,5 +2414,70 @@ root.gmCam={scanCard:scanCard,scanFace:scanFace,parseAadhaar:parseAadhaar,parseP
 if(typeof module!=="undefined"&&module.exports)module.exports=root.gmCam;
 })(typeof window!=="undefined"?window:globalThis);
 </script>
+<script id="gm-delivery-voice-v1">
+/* ADDITIVE: customer's voice delivery-instruction (order_voice/<orderId>) shown next to the text instruction.
+   Reads only. Does not change any existing function, data or screen logic. */
+(function(){
+'use strict';
+if(window.__gmVoiceV1)return;window.__gmVoiceV1=true;
+function $(i){return document.getElementById(i)}
+function X(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function orders(){try{return ordersArray()}catch(e){return[]}}
+function byKey(k){var a=orders();for(var i=0;i<a.length;i++)if(a[i]._key===k)return a[i];return null}
+function hasVN(o){return !!(o&&o.hasVoiceNote===true)}
+function txt(o){return String(o&&o.delivery&&o.delivery.instructions||'').trim()}
+function mine(){try{return orders().filter(function(o){return o.delivery&&o.delivery.riderId===MY_ID})}catch(e){return[]}}
+function cname(o){try{return customerName(o)}catch(e){return 'Customer'}}
+var CACHE={};
+function css(){if($('gmVnCss'))return;var s=document.createElement('style');s.id='gmVnCss';
+ s.textContent='.gm-vn{background:#eefaf1;border:1px solid #bfe8c9;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:13.5px;color:#14532d}.gm-vn b{display:block;font-size:12px;margin-bottom:6px;color:#166534}.gm-vn audio{width:100%;height:40px}.gm-vn .e{color:#991b1b;font-size:12.5px}.gm-vn-tag{display:inline-block;background:#dcfce7;color:#166534;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:800;margin-left:6px}html.gm-dark .gm-vn{background:#12301f;border-color:#1f4a31;color:#bfe8c9}';
+ document.head.appendChild(s)}
+function fill(host,key){
+ host.innerHTML='<b>\uD83C\uDFA4 Customer ka voice instruction</b><span class="e" style="color:#166534">Load ho raha hai\u2026</span>';
+ var show=function(d){if(!d||!d.audio){host.innerHTML='<b>\uD83C\uDFA4 Customer ka voice instruction</b><span class="e">Voice note nahi mila.</span>';return}
+  CACHE[key]=d;host.innerHTML='<b>\uD83C\uDFA4 Customer ka voice instruction</b><audio controls preload="none" playsinline></audio>';
+  try{host.querySelector('audio').src=d.audio}catch(e){}};
+ if(CACHE[key])return show(CACHE[key]);
+ try{db().ref('order_voice/'+key).once('value').then(function(s){show(s.val())}).catch(function(){host.innerHTML='<b>\uD83C\uDFA4 Customer ka voice instruction</b><span class="e">Voice note load nahi ho paya. Internet dekho ya admin ko batao.</span>'})}
+ catch(e){host.innerHTML='<b>\uD83C\uDFA4 Customer ka voice instruction</b><span class="e">Voice note load nahi ho paya.</span>'}}
+function box(key){var d=document.createElement('div');d.className='gm-vn';d.setAttribute('data-gmvn',key);fill(d,key);return d}
+
+/* 1) Instructions list: add voice-only orders and a "Voice" tag on cards that also have a voice note */
+var busy=false;
+function fixList(){var b=$('gmInstrBody');if(!b||busy)return;busy=true;try{css();
+ var cards=b.querySelectorAll('.gm-card'),seen={};
+ for(var i=0;i<cards.length;i++){var btn=cards[i].querySelector('button[data-k]');if(!btn)continue;var k=btn.getAttribute('data-k');seen[k]=1;
+  var o=byKey(k);if(hasVN(o)&&!cards[i].querySelector('.gm-vn-tag')){var bb=cards[i].querySelector('.gm-top b');if(bb)bb.insertAdjacentHTML('afterend','<span class="gm-vn-tag">\uD83C\uDFA4 Voice</span>')}}
+ var extra=mine().filter(function(o){return hasVN(o)&&!txt(o)&&!seen[o._key]});
+ if(extra.length){var emp=b.querySelector('.gm-empty');if(emp)emp.parentNode.removeChild(emp);
+  extra.forEach(function(o){if(b.querySelector('[data-gmvc="'+o._key+'"]'))return;
+   var done=false;try{done=isDeliveredStatus(o)}catch(e){}
+   var ph='';try{ph=customerPhone(o)||''}catch(e){}
+   var h=document.createElement('div');h.className='gm-card';h.setAttribute('data-gmvc',o._key);
+   h.innerHTML='<div class="gm-top"><div><b>'+X(cname(o))+'</b><span class="gm-vn-tag">\uD83C\uDFA4 Voice</span><div class="ph">'+X(ph||'Number nahi mila')+' \u00B7 Order #'+X(o.orderId||o._key)+'</div></div><span class="gm-chip '+(done?'ok':'wait')+'">'+(done?'Delivered':'Active')+'</span></div><div class="gm-btnrow"><button type="button" class="o" data-k="'+X(o._key)+'" onclick="gmShowOrder(this.getAttribute(\'data-k\'))">Full detail</button><button type="button" data-k="'+X(o._key)+'" onclick="gmShowInstr(this.getAttribute(\'data-k\'))">View instruction</button></div>';
+   b.appendChild(h)})}
+ }catch(e){}busy=false}
+
+/* 2) Popup "View instruction" */
+var _si=window.gmShowInstr;
+if(typeof _si==='function')window.gmShowInstr=function(key){var r=_si.apply(this,arguments);try{css();var o=byKey(key),old=$('gmPopVn');if(old)old.parentNode.removeChild(old);
+ if(hasVN(o)){var t=$('gmPopText');if(t&&!txt(o))t.textContent='Customer ne voice mein instruction bheja hai.';var d=box(key);d.id='gmPopVn';if(t)t.parentNode.insertBefore(d,t.nextSibling)}}catch(e){}return r};
+
+/* 3) Full order page + joined-order detail */
+function fixOrderPage(){var b=$('gmOrderBody'),k=window.__gmOrderKey;if(!b||!k||busy)return;var o=byKey(k);
+ if(!hasVN(o)||b.querySelector('.gm-vn'))return;busy=true;try{css();var d=box(k),f=b.querySelector('.gm-ins-box');if(f)f.parentNode.insertBefore(d,f.nextSibling);else b.insertBefore(d,b.firstChild)}catch(e){}busy=false}
+var _oj=window.openJoinedDetail;
+if(typeof _oj==='function')window.openJoinedDetail=function(key){var r=_oj.apply(this,arguments);try{var b=$('orderDetailBody'),o=byKey(key);if(b&&hasVN(o)&&!b.querySelector('.gm-vn')){css();var d=box(key),f=b.querySelector('.gm-ins-box');if(f)f.parentNode.insertBefore(d,f.nextSibling);else b.insertBefore(d,b.firstChild)}}catch(e){}return r};
+
+/* 4) Profile menu subtitle count (text + voice) */
+function fixSub(){try{var s=$('gmInsSub');if(!s)return;var n=mine().filter(function(o){return txt(o)||hasVN(o)}).length;s.textContent=n?(n+' instruction'+(n>1?'s':'')):'Koi instruction nahi'}catch(e){}}
+
+function watch(id,fn){var el=$(id);if(!el||el.__gmVnW)return;el.__gmVnW=1;new MutationObserver(function(){fn()}).observe(el,{childList:true});fn()}
+function init(){watch('gmInstrBody',fixList);watch('gmOrderBody',fixOrderPage);fixSub()}
+var _r=window.render;
+if(typeof _r==='function')window.render=function(){var r=_r.apply(this,arguments);try{fixSub()}catch(e){}return r};
+init();setTimeout(init,800);setTimeout(init,2500);
+})();
+</script>
 </body>
 </html>
