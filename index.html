@@ -7076,7 +7076,8 @@ window.gmAddTab=function(n){$("gmaT1").className=n===1?"on":"";$("gmaT2").classN
 window.gmAddChip=function(v){$("gmaIn").value=v;gmAddIn()};
 window.gmAddIn=function(){var v=Number($("gmaIn").value)||0,c=$("gmaChips").children;for(var i=0;i<c.length;i++)c[i].className=(parseInt(c[i].textContent.replace(/\D/g,""),10)===v)?"on":""};
 window.gmAddPay=function(){var v=Number($("gmaIn").value)||0;if(v<10){toast("Minimum amount is ₹10","error");return}
-  toast("Online payment has not started yet. Coming soon!","info")};
+  if(typeof window.gmTopupStart==="function")window.gmTopupStart(v);else toast("Online payment has not started yet. Coming soon!","info")};
+window.gmWalletUid=uid;
 
 /* ---------- checkout: GoMandii Wallet option ---------- */
 function total(){try{var sub=0;Object.values(cart).forEach(function(i){sub+=i.price*i.qty});var g=sub+HANDLING_CHARGE+gmDeliveryFee(sub)+selectedDeliveryTip-currentCouponDiscount();return g<0?0:g}catch(e){return 0}}
@@ -9917,6 +9918,145 @@ function go(){
 }
 setTimeout(go,300);
 })();
+</script>
+<script id="gm-wtop">(function(){"use strict";try{
+/* GoMandii Wallet: Add Money with Razorpay. The wallet is credited ONLY by the server after Razorpay confirms the money. */
+var LS="gm_wtop_pending",SDK="https://checkout.razorpay.com/v1/checkout.js",OVID="gm-wt-ov",busy=false;
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
+function J(s){try{return JSON.parse(s)}catch(e){return null}}
+function post(u,b){return fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){j=j||{};j.__http=r.status;return j})})}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function toast(m,t){try{if(typeof showToast==="function")showToast(m,t||"info")}catch(e){}}
+function ov(title,sub,btns,spin,okIcon){
+  var o=document.getElementById(OVID);
+  if(!o){o=document.createElement("div");o.id=OVID;o.style.cssText="position:fixed;inset:0;z-index:100000;background:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif";document.body.appendChild(o)}
+  var h='<div style="max-width:340px;width:100%;text-align:center;color:#1c1c1c">';
+  if(spin)h+='<div style="width:46px;height:46px;border:4px solid #e3e3e3;border-top-color:#0c831f;border-radius:50%;margin:0 auto 18px;animation:gmwtspin .9s linear infinite"></div>';
+  if(okIcon)h+='<div style="width:64px;height:64px;border-radius:50%;background:#e8f7ec;color:#0c831f;font-size:34px;line-height:64px;margin:0 auto 16px;font-weight:800">\u2713</div>';
+  h+='<h3 style="margin:0 0 8px;font-size:19px">'+esc(title)+'</h3><p style="margin:0 0 20px;font-size:14px;color:#555;line-height:1.45">'+esc(sub||"")+'</p>';
+  (btns||[]).forEach(function(b,i){h+='<button data-i="'+i+'" style="display:block;width:100%;margin:8px 0 0;padding:13px;border-radius:12px;border:'+(b.primary?"0":"1px solid #ccc")+';background:'+(b.primary?"#0c831f":"#fff")+';color:'+(b.primary?"#fff":"#333")+';font-size:15px;font-weight:700">'+esc(b.t)+'</button>'});
+  h+='</div><style>@keyframes gmwtspin{to{transform:rotate(360deg)}}</style>';
+  o.innerHTML=h;
+  Array.prototype.forEach.call(o.querySelectorAll("button"),function(el){el.onclick=function(){var b=btns[+el.getAttribute("data-i")];if(b&&b.f)b.f()}});
+}
+function ovOff(){var o=document.getElementById(OVID);if(o&&o.parentNode)o.parentNode.removeChild(o)}
+function loadSdk(){return new Promise(function(res,rej){if(window.Razorpay)return res();var s=document.createElement("script");s.src=SDK;s.onload=function(){window.Razorpay?res():rej(new Error("sdk"))};s.onerror=function(){rej(new Error("sdk"))};document.head.appendChild(s)})}
+function myUid(){try{if(typeof window.gmWalletUid==="function")return window.gmWalletUid()}catch(e){}return String(window.currentUserUID||(typeof currentUserPhone!=="undefined"?currentUserPhone:"")||ls("gomandi_logged_in_uid")||"").replace(/[.#$\[\]\/]/g,"_").trim()}
+function rs(n){return"\u20B9"+(Math.round(Number(n)*100)/100).toLocaleString("en-IN")}
+function newId(){return"MW"+Math.floor(1e5+Math.random()*9e5)}
+
+function success(p){
+  ls(LS,null);busy=false;
+  try{ovOff()}catch(e){}
+  ov("Money added",rs(p.amount)+" has been added to your GoMandii Wallet.",[{t:"Done",primary:true,f:function(){ovOff();try{closeSubPage("gmAddPage")}catch(e){}}}],false,true);
+  try{var i=document.getElementById("gmaIn");if(i){i.value="";if(window.gmAddIn)window.gmAddIn()}}catch(e){}
+}
+function notPaid(p){
+  ls(LS,null);busy=false;
+  ov("Payment not completed","No money was taken from you and nothing was added to your wallet.",[{t:"Try again",primary:true,f:ovOff},{t:"Close",f:function(){ovOff()}}]);
+}
+function check(p,returned){
+  var tries=0,max=returned?40:72;
+  ov("Checking your payment\u2026","Please do not close the app.",returned?[]:[{t:"Cancel",f:function(){abandon(p)}}],true);
+  (function loop(){
+    tries++;
+    post("/api/rzp-verify",{orderId:p.orderId,token:p.token,op:"check"}).then(function(r){
+      var s=r&&r.ok?r.status:"ERROR";
+      if(s==="PAID")return success(p);
+      if(s==="CANCELLED")return notPaid(p);
+      if((s==="UNPAID"||s==="FAILED")&&returned)return abandon(p);
+      if(tries>=max){
+        busy=false;
+        ov("Payment is still processing","If money was deducted, it will be added to your wallet shortly. Please check your balance in a minute.",[{t:"Check again",primary:true,f:function(){check(p,false)}},{t:"Close",f:ovOff}]);
+        return;
+      }
+      setTimeout(loop,2500);
+    }).catch(function(){if(tries>=max){busy=false;ov("Connection problem","Please check your internet. If money was deducted, it will still be added to your wallet.",[{t:"Check again",primary:true,f:function(){check(p,false)}},{t:"Close",f:ovOff}]);return}setTimeout(loop,3000)});
+  })();
+}
+function abandon(p){
+  ov("Cancelling\u2026","",[],true);
+  post("/api/rzp-verify",{orderId:p.orderId,token:p.token,op:"abandon"}).then(function(r){
+    if(r&&r.ok&&r.status==="PAID")return success(p);
+    if(r&&r.ok&&(r.status==="CANCELLED"||r.status==="UNPAID"||r.status==="FAILED"))return notPaid(p);
+    if(r&&r.ok&&r.status==="PENDING"){ovOff();busy=false;bg(p);toast("Payment was not completed.","info");return}
+    ov("Could not cancel right now","Please check again in a moment.",[{t:"Check again",primary:true,f:function(){abandon(p)}},{t:"Close",f:ovOff}]);
+  }).catch(function(){ov("Connection problem","Please check your internet and try again.",[{t:"Try again",primary:true,f:function(){abandon(p)}},{t:"Close",f:ovOff}])});
+}
+var bgOn=null;
+function bg(p){
+  if(bgOn===p.orderId)return;bgOn=p.orderId;var n=0;
+  (function loop(){
+    n++;
+    post("/api/rzp-verify",{orderId:p.orderId,token:p.token,op:n>2?"abandon":"check"}).then(function(r){
+      var st=r&&r.ok?r.status:"ERROR";
+      if(st==="PAID"){bgOn=null;ls(LS,null);toast(rs(p.amount)+" added to your GoMandii Wallet","success");return}
+      if(st==="CANCELLED"){bgOn=null;var c=J(ls(LS));if(c&&c.orderId===p.orderId)ls(LS,null);return}
+      if(n>=80){bgOn=null;return}
+      setTimeout(loop,5000)
+    }).catch(function(){if(n>=80){bgOn=null;return}setTimeout(loop,6000)});
+  })();
+}
+
+window.gmTopupStart=function(v){
+  if(busy)return;
+  v=Math.round(Number(v)||0);
+  if(v<10){toast("Minimum amount is \u20B910","error");return}
+  if(v>10000){toast("Maximum amount is \u20B910,000 at a time","error");return}
+  var u=myUid();if(!u){toast("Please log in first","error");return}
+  var prev=ls(LS);try{var pp=J(prev);if(pp&&pp.orderId&&pp.token)bg(pp)}catch(e){}
+  busy=true;
+  var email="";try{email=typeof currentUserEmail!=="undefined"?currentUserEmail:""}catch(e){}
+  var phone="",name="User";try{phone=typeof currentUserPhone!=="undefined"?currentUserPhone:""}catch(e){}
+  try{name=(document.getElementById("profileUserName")||{}).innerText||"User"}catch(e){}
+  ov("Opening secure payment\u2026","Please do not close the app.",[],true);
+  function attempt(n){
+    var od={orderId:newId(),purpose:"wallet",walletAmount:v,uid:u,customerName:name,customerPhone:phone};
+    return post("/api/rzp-create",{op:"create",orderData:od,cid:u,email:email}).then(function(r){
+      if(r&&r.ok&&r.rzpOrderId&&r.keyId){
+        var p={orderId:r.orderId,token:r.token,ts:Date.now(),amount:v};
+        ls(LS,JSON.stringify(p));
+        return loadSdk().then(function(){
+          var last="";try{last=String(phone).replace(/\D/g,"").slice(-10)}catch(e){}
+          var opt={key:r.keyId,order_id:r.rzpOrderId,amount:r.amount,currency:"INR",name:"GoMandii",description:"Add money to GoMandii Wallet",
+            prefill:{name:String(name).slice(0,50),contact:last,email:email||undefined},
+            theme:{color:"#0c831f"},callback_url:r.callbackUrl,redirect:true,
+            modal:{ondismiss:function(){busy=false;try{ovOff()}catch(e){}bg(p)}}};
+          var rz=new window.Razorpay(opt);
+          rz.open();
+          setTimeout(function(){ovOff()},900);
+        });
+      }
+      if(r&&r.__http===409&&n<3)return attempt(n+1);
+      var m="We could not start the payment. Please try again.";
+      if(r&&r.error==="online_off")m="Online payment is not available right now.";
+      throw new Error(m);
+    });
+  }
+  attempt(0).catch(function(e){
+    busy=false;
+    if(ls(LS)!==prev){if(prev)ls(LS,prev);else ls(LS,null)}
+    var m=(e&&e.message&&e.message!=="sdk"&&e.message!=="Failed to fetch")?e.message:(e&&e.message==="sdk"?"The payment page could not load. Please check your internet and try again.":"Please check your internet and try again.");
+    ov("Payment could not start",m,[{t:"OK",primary:true,f:ovOff}]);
+  });
+};
+
+/* coming back from Razorpay (?wto=MW123456) or opening the app with an unfinished top-up */
+function boot(){
+  var q=null;try{q=new URLSearchParams(location.search).get("wto")}catch(e){}
+  if(q){try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}}
+  var p=J(ls(LS));
+  if(!p||!p.orderId||!p.token){
+    if(q)ov("Payment details not found","We could not find this payment on this phone. If money was deducted, please contact support with reference "+String(q).replace(/[^A-Za-z0-9]/g,"")+".",[{t:"OK",primary:true,f:ovOff}]);
+    return;
+  }
+  if(q&&String(q)===String(p.orderId)){check(p,true);return}
+  bg(p);
+}
+(function early(){var q=null;try{q=new URLSearchParams(location.search).get("wto")}catch(e){}
+  if(q){var go=function(){ov("Checking your payment\u2026","Please do not close the app.",[],true)};if(document.body)go();else document.addEventListener("DOMContentLoaded",go)}})();
+if(document.readyState==="complete")setTimeout(boot,500);else window.addEventListener("load",function(){setTimeout(boot,800)});
+}catch(e){try{console.error("gm-wtop",e)}catch(_){}}})();
 </script>
 </body>
 </html>
