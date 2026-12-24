@@ -14,7 +14,7 @@ function form(req) {
 module.exports = async (req, res) => {
   const q = (req.query && req.query.oid) || '';
   const oid = String(Array.isArray(q) ? q[0] : q);
-  const back = siteBase() + (ID_RE.test(oid) ? '?rzo=' + encodeURIComponent(oid) : '');
+  const back = siteBase() + (ID_RE.test(oid) ? (oid.indexOf('MW') === 0 ? '?wto=' : '?rzo=') + encodeURIComponent(oid) : '');
   try {
     if (req.method === 'POST' && ID_RE.test(oid) && configured()) {
       const b = form(req);

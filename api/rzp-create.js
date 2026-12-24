@@ -3,11 +3,19 @@
 // POST { op:'create', orderData, cid, email } -> { ok, orderId, token, rzpOrderId, keyId, amount, callbackUrl, mode }
 const crypto = require('crypto');
 const { cors, parse } = require('./_fcm');
-const { siteBase, KEY_ID, configured, MODE, enabledFor, rzp, last10, db, ID_RE, near, accessToken, sa } = require('./_rzp');
+const { siteBase, KEY_ID, configured, MODE, enabledFor, rzp, last10, db, ID_RE, UID_RE, near, accessToken, sa } = require('./_rzp');
 
 function checkOrder(od) {
   if (!od || typeof od !== 'object') return 'order missing';
   if (!ID_RE.test(String(od.orderId || ''))) return 'bad order id';
+  if (od.purpose === 'wallet') { // wallet top-up: no items, only an amount and whose wallet
+    if (!/^MW\d{6}$/.test(String(od.orderId))) return 'bad order id';
+    const a = Number(od.walletAmount);
+    if (!isFinite(a) || Math.floor(a) !== a || a < 10 || a > 10000) return 'amount out of range';
+    if (!UID_RE.test(String(od.uid || ''))) return 'bad user';
+    return '';
+  }
+  if (!/^MF\d{6}$/.test(String(od.orderId))) return 'bad order id';
   if (JSON.stringify(od).length > 60000) return 'order too large';
   const items = Array.isArray(od.items) ? od.items : [];
   if (!items.length || items.length > 80) return 'bad items';
@@ -52,14 +60,15 @@ module.exports = async (req, res) => {
     const used2 = await db(tok, 'GET', 'orders/' + id + '/orderId');
     if ((used.ok && used.json) || (used2.ok && used2.json)) return res.status(409).json({ ok: false, error: 'order_id_used' });
 
-    const amount = Math.round(Number(od.billBreakdown.grandTotal) * 100) / 100;
+    const isW = od.purpose === 'wallet';
+    const amount = isW ? Number(od.walletAmount) : Math.round(Number(od.billBreakdown.grandTotal) * 100) / 100;
     const paise = Math.round(amount * 100);
     const phone = last10(od.receiverPhone) || last10(od.customerPhone) || '';
     const r = await rzp('/orders', 'POST', {
       amount: paise,
       currency: 'INR',
       receipt: id,
-      notes: { app: 'GoMandii', orderId: id }
+      notes: isW ? { app: 'GoMandii', orderId: id, purpose: 'wallet_topup' } : { app: 'GoMandii', orderId: id }
     });
     if (!r.ok || !r.data.id) {
       const e = (r.data && r.data.error) || {};

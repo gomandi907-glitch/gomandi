@@ -9,7 +9,8 @@ const { accessToken, sa, DB } = require('./_fcm');
 
 const SITE = process.env.SITE_URL || 'https://gomandi-pearl.vercel.app/';
 const last10 = (v) => { const d = String(v == null ? '' : v).replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
-const ID_RE = /^MF\d{6}$/;
+const ID_RE = /^M[FW]\d{6}$/; // MF = shop order, MW = wallet top-up
+const UID_RE = /^[A-Za-z0-9_.:-]{3,128}$/;
 const near = (a, b) => Math.abs(Number(a) - Number(b)) < 0.011;
 
 // Firebase Realtime Database REST with the service account (bypasses rules, server only).
@@ -101,6 +102,46 @@ async function lookup(rec) {
   return { status: 'FAILED' };
 }
 
+// ---- Wallet top-up: credit the customer's GoMandii wallet, exactly once, only from server code after Razorpay confirmed the money ----
+async function fb(tok, method, path, body, extra) {
+  const r = await fetch(DB + '/' + path + '.json', {
+    method,
+    headers: Object.assign({ Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, extra || {}),
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  let json = null;
+  try { json = await r.json(); } catch (e) { json = null; }
+  return { ok: r.ok, status: r.status, json, etag: r.headers.get('etag') };
+}
+async function creditWallet(tok, id, rec) {
+  const od = rec.orderData || {};
+  const uid = String(od.uid || '');
+  const amt = Math.round(Number(rec.amount) * 100) / 100;
+  if (od.purpose !== 'wallet' || !/^MW\d{6}$/.test(id) || !UID_RE.test(uid) || !(amt >= 1) || amt > 100000) return { ok: false, why: 'bad_record' };
+  // 1) claim this payment id once (create-only write using Firebase ETag)
+  const g = await fb(tok, 'GET', 'wallet_topups/' + id, undefined, { 'X-Firebase-ETag': 'true' });
+  if (!g.ok) return { ok: false, why: 'claim_read' };
+  if (g.json) return { ok: true, already: true, status: g.json.status };
+  const c = await fb(tok, 'PUT', 'wallet_topups/' + id, { uid, amount: amt, ts: Date.now(), status: 'CLAIMED', rzpPaymentId: String(rec.rzpPaymentId || '') }, { 'if-match': g.etag || 'null_etag' });
+  if (c.status === 412) return { ok: true, already: true };
+  if (!c.ok) return { ok: false, why: 'claim_write' };
+  // 2) add the money (compare-and-set loop, safe even if the customer pays two top-ups at the same moment)
+  for (let i = 0; i < 10; i++) {
+    const b = await fb(tok, 'GET', 'wallets/' + uid + '/balance', undefined, { 'X-Firebase-ETag': 'true' });
+    if (!b.ok) continue;
+    const next = Math.round(((Number(b.json) || 0) + amt) * 100) / 100;
+    const w = await fb(tok, 'PUT', 'wallets/' + uid + '/balance', next, { 'if-match': b.etag || 'null_etag' });
+    if (w.status === 412) continue;
+    if (!w.ok) break;
+    const at = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    await fb(tok, 'POST', 'wallet_txn/' + uid, { type: 'credit', amount: amt, note: 'Money added (Razorpay)', at, ts: Date.now(), balanceAfter: next, by: 'topup', ref: id });
+    await fb(tok, 'PATCH', 'wallet_topups/' + id, { status: 'CREDITED', balanceAfter: next, creditedAt: Date.now() });
+    return { ok: true, credited: amt, balanceAfter: next };
+  }
+  await fb(tok, 'PATCH', 'wallet_topups/' + id, { status: 'NEEDS_MANUAL_CHECK' });
+  return { ok: false, why: 'balance_write' };
+}
+
 // Mark a pending record PAID and return the final order data (payment fields filled by the server).
 async function markPaid(tok, orderId, rec, info) {
   const now = Date.now();
@@ -112,8 +153,11 @@ async function markPaid(tok, orderId, rec, info) {
     paidAmount: rec.amount,
     paidAt: now
   });
-  await db(tok, 'PATCH', 'pay_pending/' + orderId, { status: 'PAID', paidAt: now, rzpPaymentId: info.rzpPaymentId || '', orderData: od });
+  const isWallet = rec.orderData && rec.orderData.purpose === 'wallet';
+  let wc = null;
+  if (isWallet) wc = await creditWallet(tok, orderId, Object.assign({}, rec, { rzpPaymentId: info.rzpPaymentId || '' }));
+  await db(tok, 'PATCH', 'pay_pending/' + orderId, Object.assign({ status: 'PAID', paidAt: now, rzpPaymentId: info.rzpPaymentId || '', orderData: od }, isWallet ? { walletCredit: wc && wc.ok ? 'OK' : 'FAILED' } : {}));
   return od;
 }
 
-module.exports = { SITE, siteBase, KEY_ID, configured, MODE, enabledFor, rzp, sigOk, lookup, markPaid, last10, db, ID_RE, near, accessToken, sa };
+module.exports = { DB, UID_RE, creditWallet, SITE, siteBase, KEY_ID, configured, MODE, enabledFor, rzp, sigOk, lookup, markPaid, last10, db, ID_RE, near, accessToken, sa };
