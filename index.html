@@ -3157,7 +3157,7 @@ setInterval(tick,300);tick()})();</script>
 <script id="mf-subcat-skeleton-script">(function(){"use strict";
 var D=document;function $(i){return D.getElementById(i)}
 function norm(s){return String(s==null?"":s).toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9\u0900-\u097f ]/g," ").replace(/\s+/g," ").trim()}
-var S=null,T=0,SK=0,MIN=150,LK="";
+var S=null,T=0,SK=0,MIN=40,LK="";
 function allP(){try{return Array.isArray(allFirebaseProducts)?allFirebaseProducts:[]}catch(e){return Array.isArray(window.allFirebaseProducts)?window.allFirebaseProducts:[]}}
 /* immutable master copy of the opened category (replaced as a whole on category open / live data change, never filtered or mutated) */
 var MS={sig:"",cat:"",list:[]};
@@ -4435,9 +4435,12 @@ function send(blob){
 /* ---- phone ka apna speech engine (streaming, instant, free). Groq limit khatam ho to backup bhi yahi ---- */
 function webSupported(){try{if(window.GMRec&&typeof window.GMRec.start==="function")return!!(window.SpeechRecognition||window.webkitSpeechRecognition)}catch(e){}try{if(window.AppInventor&&typeof window.AppInventor.setWebViewString==="function")return false}catch(e){}return!!(window.SpeechRecognition||window.webkitSpeechRecognition)}   /* Kodular WebView: phone speech engine nahi chalta -> mic stream + Whisper */
 function recLang(){return{hi:"hi-IN",en:"en-IN",bn:"bn-IN",ur:"ur-PK"}[UL()]}
+function quickCmd(tx){ /* true only for a clear, local command (wake word or awake) - safe to act on without waiting */
+  try{var t=norm(tx);if(!t||JUNK.test(t))return false;var wk=findWake(t),rest=wk?stripWake(t,wk):t;if(!wk&&!awake())return false;if(!rest)return false;return !!isFast(bridge(rest))}catch(e){return false}}
+function coreOf(s){var t=norm(s),w=findWake(t);return w?stripWake(t,w):t}
 function webBegin(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return false;
-  var rec=new SR();st.rec=rec;rec.lang=recLang();rec.continuous=true;rec.interimResults=true;try{rec.maxAlternatives=1}catch(e){}
+  var rec=new SR();st.rec=rec;rec.lang=recLang();rec.continuous=true;rec.interimResults=true;try{rec.maxAlternatives=3}catch(e){}
   rec.onstart=function(){st.recRunning=true};
   rec.onspeechstart=function(){st.level=Math.max(st.level,.14)};
   rec.onsoundstart=function(){st.level=Math.max(st.level,.1)};
@@ -4448,8 +4451,23 @@ function webBegin(){
       var r=e.results[i],tx=String((r[0]&&r[0].transcript)||"").trim();if(!tx)continue;
       if(!r.isFinal){ /* bolte hi wake word pakad lo: waveform turant aa jaye */
         if(!awake()&&!st.speaking&&findWake(norm(tx)))st.awakeUntil=Date.now()+CFG.awakeMs;
+        /* instant: a clear command that stopped changing for 0.42 s is acted on now, not after the phone finishes "final" (1-2 s later) */
+        if(!st.speaking&&!st.live&&Date.now()>=st.mutedUntil&&(st.itKey!==i||st.itTx!==tx)){
+          st.itKey=i;st.itTx=tx;clearTimeout(st.itT);
+          st.itT=setTimeout(function(){try{
+            if(st.itTx!==tx||st.speaking||st.live||Date.now()<st.mutedUntil)return;
+            if(!quickCmd(tx))return;
+            st.itDone={tx:coreOf(tx),at:Date.now()};st.lastWeb=tx;st.lastWebAt=Date.now();handleText(tx);
+          }catch(e){}},420);
+        }
         continue;
       }
+      try{clearTimeout(st.itT)}catch(e){}
+      var pick=0;
+      if(r.length>1){for(var ai=0;ai<r.length&&ai<3;ai++){var ac=String((r[ai]&&r[ai].transcript)||"").trim();if(ac&&quickCmd(ac)){tx=ac;pick=ai;break}}}   /* pick the alternative that is a real command */
+      if(st.itDone&&Date.now()-st.itDone.at<10000){var fc0=coreOf(tx),hd=st.itDone.tx;st.itDone=null;
+        if(fc0===hd||fc0.indexOf(hd)===0||hd.indexOf(fc0)===0&&fc0){ if(parseQ(fc0).words.length<=parseQ(hd).words.length)continue }}   /* already done from the early result */
+      var cf0=r[pick]&&r[pick].confidence;if(cf0>0&&cf0<.4&&norm(tx).split(" ").length<=2)continue;   /* very unsure + very short = noise */
       if(tx===st.lastWeb&&Date.now()-st.lastWebAt<2500)continue;
       st.lastWeb=tx;st.lastWebAt=Date.now();
       if(st.speaking||Date.now()<st.mutedUntil)continue;     /* apni hi awaaz na sune */
@@ -4882,7 +4900,7 @@ var W={
  removeall:["poora hata","pura hata","sab hata","completely","fully","पूरा हटा","सब हटा","পুরো সরাও"],
  wish:["wishlist","vishlist","vishlish","wish list","favourite","favorite","favourites","heart","pasand","विशलिस्ट","विश लिस्ट","फेवरेट","फेवरिट","हार्ट","पसंद","উইশলিস্ট","ফেভারিট","পছন্দ"],
  unwish:["unwishlist","un wishlist","hata do","hatao","nikal do","remove","unlike","हटा दो","हटाओ","निकाल दो","সরাও"],
- open:["kholo","khol do","khol","open","dikhao","dikha do","dikha","show","detail","details","le jao","le chalo","jao","chalo","aao","lekar","ओपन","खोलो","खोल दो","खोल","दिखाओ","दिखा दो","जाओ","चलो","आओ","लेकर","খোলো","খুলো","দেখাও","যাও","নিয়ে"],
+ open:["kholo","khol do","khol","open","go","dikhao","dikha do","dikha","show","detail","details","le jao","le chalo","jao","chalo","aao","lekar","ओपन","खोलो","खोल दो","खोल","दिखाओ","दिखा दो","जाओ","चलो","आओ","लेकर","খোলো","খুলো","দেখাও","যাও","নিয়ে"],
  srch:["search","serch","sarch","dhundo","dhoondo","khojo","find","type","likho","chahiye","chahie","chaiye","सर्च","ढूंढो","ढूँढो","खोजो","टाइप","लिखो","चाहिए","খোঁজো","খুঁজো","সার্চ","টাইপ","চাই"],
  click:["click","dabao","dabana","press","tap","select","chuno","choose","दबाओ","दबाना","क्लिक","चुनो","सेलेक्ट","চাপো","ক্লিক","বেছে নাও"],
  this_:["isko","ise","is product","iss","ye wala","yeh wala","isi","usko","use ","is item","इसको","इसे","इस प्रोडक्ट","यह वाला","ये वाला","उसको","এটা","এটাকে","ওটা"],
@@ -5472,6 +5490,14 @@ function isFast(t){
   if(has(t,W.remove)&&has(t,["minus","mines","माइनस","মাইনাস","ghata","घटा","cart","कार्ट","কার্ট"])&&n<=7)return true;
   var nt=navTarget(t);
   if(nt&&n<=5&&!has(t,W.add)&&!has(t,W.remove)&&!has(t,W.srch)&&parseQ(t).words.length<=1&&!ordinal(t))return true;
+  /* more local (instant) commands: page + one extra word, open a category by name, plain search */
+  var pqf=parseQ(t);
+  if(nt&&n<=7&&(has(t,W.open)||has(t,W.click))&&!has(t,W.add)&&!has(t,W.remove)&&!has(t,W.srch)&&pqf.words.length<=2&&!ordinal(t))return true;
+  var catCueF=has(t,W.catw)||has(t,["section","vibhag","सेक्शन","विभाग","সেকশন"]);
+  if(pqf.words.length&&n<=7&&(has(t,W.open)||catCueF)&&!has(t,W.add)&&!has(t,W.remove)&&!has(t,W.srch)){
+    var cwf=pqf.words.filter(function(w){return["category","categories","section"].indexOf(w)<0}),fcf=findCategory(cwf),fpf=findProduct(cwf);
+    if(fcf&&(catCueF||!fpf||fcf.score>fpf.score))return true}
+  if(has(t,W.srch)&&pqf.words.length&&n<=8&&!has(t,W.add)&&!has(t,W.remove))return true;
   return false;
 }
 function handleText(raw){
@@ -10097,5 +10123,9 @@ function arm(){
 arm();
 }catch(e){}})();
 </script>
+<style id="gm-speed">
+/* faster page opening: same slide, just shorter (was 0.3-0.45 s) */
+.page-overlay,#categoryPageDrawer,#profileDrawer,#locationDrawer,#productDetailFullScreen,#checkoutDrawer,#gmCk,#searchPage{transition-duration:.14s!important}
+</style>
 </body>
 </html>
