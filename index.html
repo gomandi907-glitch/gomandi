@@ -10058,5 +10058,32 @@ function boot(){
 if(document.readyState==="complete")setTimeout(boot,500);else window.addEventListener("load",function(){setTimeout(boot,800)});
 }catch(e){try{console.error("gm-wtop",e)}catch(_){}}})();
 </script>
+<script id="gm-warm">(function(){"use strict";try{
+/* Voice cold-start fix: the first "Hey GoMandii" reply was slow because the phone's speech engine
+   starts only on its first speak(), and the first call to Groq/Google needs a fresh secure connection.
+   Here we only warm both up quietly, once. Nothing is spoken, nothing is changed in the voice logic. */
+var done=false;
+function hint(u){try{var l=document.createElement("link");l.rel="preconnect";l.href=u;l.crossOrigin="anonymous";document.head.appendChild(l)}catch(e){}}
+function warm(){
+  if(done||document.hidden)return;done=true;
+  try{hint("https://api.groq.com");hint("https://generativelanguage.googleapis.com")}catch(e){}
+  try{
+    var ss=window.speechSynthesis;if(!ss||!window.SpeechSynthesisUtterance)return;
+    try{ss.getVoices()}catch(e){}
+    if(ss.speaking||ss.pending)return;                 /* never disturb a real reply */
+    var u=new SpeechSynthesisUtterance(" ");u.volume=0;u.rate=2;u.lang="hi-IN";
+    ss.speak(u);
+  }catch(e){}
+}
+function arm(){
+  if(done)return;
+  var ev=["touchstart","pointerdown","keydown"],i;
+  function once(){for(var k=0;k<ev.length;k++)window.removeEventListener(ev[k],once,true);setTimeout(warm,200)}
+  for(i=0;i<ev.length;i++)window.addEventListener(ev[i],once,{capture:true,passive:true,once:true});
+  window.addEventListener("gomandi:splash-done",function(){setTimeout(function(){if(!done)(window.requestIdleCallback||setTimeout)(warm,{timeout:4000})},1200)},{once:true});
+}
+arm();
+}catch(e){}})();
+</script>
 </body>
 </html>
