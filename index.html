@@ -4135,7 +4135,7 @@ var CFG={
   maxSpeechMs:9000,
   dayCap:600,
   aiCap:600,
-  aiTimeoutMs:6500,
+  aiTimeoutMs:9500,
   minThresh:0.009
 };
 /* ========================================================== */
@@ -4358,20 +4358,31 @@ function wav16k(chunks,inRate){
 function dayKey(p){var d=new Date();return"gm_voice_"+p+"_"+d.getFullYear()+"_"+d.getMonth()+"_"+d.getDate()}
 var STT_PROMPT="Hey GoMandii. GoMandii grocery app. Hindi, Hinglish, Bengali, Urdu, English. Aalu, pyaz, tamatar, doodh, atta, chawal, dairy milk, cart, wishlist, category, home, profile, orders, search, kholo, dikhao, add karo, cash on delivery, online payment.";
 /* ---- keys (admin panel -> Firebase app_settings/voice_ai) ---- */
-var KEYS={enabled:true,groq:[],gemini:[],model:"",engine:"phone",liveModel:""};
+var KEYS={enabled:true,groq:[],gemini:[],openrouter:[],model:"",engine:"phone",liveModel:"",strategy:"auto",mode:"auto",prov:{groq:{on:true,model:"llama-3.1-8b-instant"},gemini:{on:true,model:""},openrouter:{on:true,model:"openrouter/free"}}};
 function arr(v){if(!v)return[];if(typeof v==="string")return[v];return Object.keys(v).map(function(k){return v[k]})}
 function clean(a){return arr(a).map(function(x){return String(x||"").trim()}).filter(function(x){return x.length>12})}
 function applyCfg(o){
   KEYS.enabled=!o||o.enabled!==false;
   KEYS.groq=clean(o&&o.groq);KEYS.gemini=clean(o&&o.gemini);KEYS.model=String((o&&o.model)||"").trim();KEYS.engine=(o&&o.engine==="whisper")?"whisper":(o&&o.engine==="live")?"live":"phone";KEYS.liveModel=String((o&&o.liveModel)||"").trim();
   var lk=LS.get("gm_groq_key");if(lk&&KEYS.groq.indexOf(lk)<0)KEYS.groq.unshift(lk);
+  /* brain providers (admin: Voice Control). Old settings without these fields keep working. */
+  KEYS.openrouter=clean(o&&o.openrouter);
+  var pv=(o&&o.prov)||{};function pc(n,d){var x=pv[n]||{};return{on:x.on!==false,model:String(x.model||d||"").trim()}}
+  KEYS.prov={groq:pc("groq","llama-3.1-8b-instant"),gemini:pc("gemini",KEYS.model),openrouter:pc("openrouter","openrouter/free")};
+  if(KEYS.prov.gemini.model)KEYS.model=KEYS.prov.gemini.model;
+  KEYS.strategy=(o&&(o.strategy==="equal"||o.strategy==="order"))?o.strategy:"auto";
+  KEYS.mode=(o&&o.mode==="local")?"local":"auto";
 }
 try{var c0=LS.get("gm_voice_ai");applyCfg(c0?JSON.parse(c0):null)}catch(e){applyCfg(null)}
+var KB="";
+function kbApply(v){try{var a=[];if(v)Object.keys(v).forEach(function(k){var x=v[k];if(x&&x.t)a.push({t:String(x.t),at:Number(x.at)||0})});a.sort(function(x,y){return x.at-y.at});KB=a.map(function(x){return"- "+x.t.replace(/\s+/g," ").slice(0,600)}).join("\n").slice(0,3500)}catch(e){KB=""}}
+try{var kb0=LS.get("gm_voice_kb");if(kb0)kbApply(JSON.parse(kb0))}catch(e){}
 function cfgInit(){
   try{
     if(st.cfgOn||typeof firebase==="undefined"||!firebase.apps||!firebase.apps.length)return;
     st.cfgOn=true;
     firebase.database().ref("app_settings/voice_ai").on("value",function(sn){var v=sn.val();try{LS.set("gm_voice_ai",v?JSON.stringify(v):"")}catch(e){}applyCfg(v||null)},function(){});
+    firebase.database().ref("app_settings/voice_ai_info").on("value",function(sn){var v=sn.val();try{LS.set("gm_voice_kb",v?JSON.stringify(v):"")}catch(e){}kbApply(v)},function(){});
   }catch(e){st.cfgOn=false}
 }
 function isBad(k){var t=st.bad[k];return t&&Date.now()<t}
@@ -5313,7 +5324,7 @@ var GURL="https://generativelanguage.googleapis.com/v1beta/models/";
 function geminiJSON(sys,user){
   var keys=usable("gemini");if(!keys.length)return Promise.resolve(null);
   var models=[KEYS.model,"gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-3.8-flash"].filter(function(m,i,a){return m&&a.indexOf(m)===i&&!st.bad["m:"+m]});
-  var body=JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[{text:user}]}],generationConfig:{temperature:.1,maxOutputTokens:450,responseMimeType:"application/json"}});
+  var body=JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[{text:user}]}],generationConfig:{temperature:.1,maxOutputTokens:300,responseMimeType:"application/json"}});
   function one(key,mi){
     if(mi>=models.length)return Promise.resolve({next:1});
     return fetch(GURL+models[mi]+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:body})
@@ -5333,7 +5344,7 @@ function geminiJSON(sys,user){
 }
 function groqChat(sys,user){
   var keys=usable("groq");if(!keys.length)return Promise.resolve(null);
-  var body=JSON.stringify({model:"llama-3.1-8b-instant",messages:[{role:"system",content:sys},{role:"user",content:user}],temperature:.1,max_tokens:380,response_format:{type:"json_object"}});
+  var gm_=KEYS.prov.groq.model||"llama-3.1-8b-instant",bo_={model:gm_,messages:[{role:"system",content:sys},{role:"user",content:user}],temperature:.1,max_tokens:200};if(/llama/i.test(gm_))bo_.response_format={type:"json_object"};var body=JSON.stringify(bo_);
   function loop(i){
     if(i>=keys.length)return Promise.resolve(null);
     return fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+keys[i],"Content-Type":"application/json"},body:body})
@@ -5345,19 +5356,62 @@ function serverChat(sys,user){
   return fetch(voiceUrl(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ai:true,body:{messages:[{role:"system",content:sys},{role:"user",content:user}]}})})
   .then(function(r){return r.json()}).then(function(j){return j&&j.ok&&j.content?j.content:null}).catch(function(){return null});
 }
-function aiAvail(){
-  return KEYS.gemini.some(function(k){return!isBad(k)})||KEYS.groq.some(function(k){return!isBad(k)})||(!KEYS.gemini.length&&!KEYS.groq.length);
+function orChat(sys,user){
+  var keys=usable("openrouter");if(!keys.length)return Promise.resolve(null);
+  var body=JSON.stringify({model:KEYS.prov.openrouter.model||"openrouter/free",messages:[{role:"system",content:sys},{role:"user",content:user}],temperature:.1,max_tokens:220});
+  function loop(i){
+    if(i>=keys.length)return Promise.resolve(null);
+    return fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+keys[i],"Content-Type":"application/json","HTTP-Referer":location.origin||"https://gomandi.app","X-Title":"GoMandii"},body:body})
+    .then(function(r){if(r.status===429){markBad(keys[i],2*60000);return loop(i+1)}if(r.status===401||r.status===403){markBad(keys[i],86400000);return loop(i+1)}return r.json().then(function(j){return j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content||null})},function(){return loop(i+1)});
+  }
+  return loop(0);
 }
+/* ---- brain router: Groq / Gemini / OpenRouter (admin decides which are on, which model, and the strategy) ---- */
+var PROV_DEF={groq:300,gemini:800,openrouter:1500},PROV_MS={groq:3000,gemini:3500,openrouter:4500};
+st.lat=st.lat||{};st.pf=st.pf||{};st.provBad=st.provBad||{};st.aiFails=0;st.localUntil=0;
+function provOk(n){return!!(KEYS.prov[n]&&KEYS.prov[n].on&&usable(n).length&&!(st.provBad[n]&&Date.now()<st.provBad[n]))}
+function provAvail(){return["groq","gemini","openrouter"].some(provOk)}
+function provOrder(){
+  var a=["groq","gemini","openrouter"].filter(provOk);
+  if(KEYS.strategy==="equal"&&a.length>1){var k=(st.prr||0)%a.length;st.prr=k+1;a=a.slice(k).concat(a.slice(0,k))}
+  else if(KEYS.strategy==="auto")a.sort(function(x,y){return(st.lat[x]||PROV_DEF[x])-(st.lat[y]||PROV_DEF[y])});
+  return a;
+}
+function reportStatus(local){
+  try{var now=Date.now();if(st.stLocal===local&&st.stAt&&now-st.stAt<600000)return;st.stAt=now;st.stLocal=local;
+    if(typeof firebase==="undefined"||!firebase.apps||!firebase.apps.length)return;
+    var pr=firebase.database().ref("app_settings/voice_ai_status").set({local:local,why:local?"all_providers_failed":"recovered",at:firebase.database.ServerValue.TIMESTAMP});if(pr&&pr.catch)pr.catch(function(){});
+  }catch(e){}
+}
+function callProv(n,sys,user){
+  var t0=Date.now(),f=n==="groq"?groqChat:n==="gemini"?geminiJSON:orChat;
+  function bad(){st.pf[n]=(st.pf[n]||0)+1;if(st.pf[n]>=3){st.provBad[n]=Date.now()+90000;st.pf[n]=0}return null}
+  return Promise.race([f(sys,user),new Promise(function(r){setTimeout(function(){r(null)},PROV_MS[n])})]).then(function(t){
+    if(t&&parseJSONLoose(t)){var d=Date.now()-t0;st.lat[n]=st.lat[n]?Math.round(st.lat[n]*.6+d*.4):d;st.pf[n]=0;return t}
+    return bad()},bad);
+}
+function aiSys(L){
+  var lname=(LANGS.filter(function(x){return x[0]===L})[0]||LANGS[1])[2];
+  return AI_SYS+(KB?" EXTRA SHOP INFORMATION given by the owner (true, use it when asked): "+KB+" ":" ")+"LANGUAGE LOCK: write the \"say\" field ONLY in "+lname+", always, even if the user speaks another language; never switch language. Keep \"say\" to ONE short sentence.";
+}
+function aiAvail(){
+  if(KEYS.mode==="local")return false;
+  if(st.localUntil&&Date.now()<st.localUntil)return false;
+  if(!KEYS.groq.length&&!KEYS.gemini.length&&!KEYS.openrouter.length)return true;   /* nothing configured: old server path */
+  return provAvail();
+}
+function aiFailed(){st.aiFails++;if(st.aiFails>=2){st.localUntil=Date.now()+60000;st.aiFails=0;reportStatus(true)}}
+function aiWorked(){st.aiFails=0;if(st.stLocal===true)reportStatus(false)}
 function askAI(raw,L){
   var n=parseInt(LS.get(dayKey("ai"))||"0",10)||0;if(n>=CFG.aiCap)return Promise.resolve(null);
   LS.set(dayKey("ai"),String(n+1));st.lastAi=Date.now();
-  var B=buildCtx(),lname=(LANGS.filter(function(x){return x[0]===L})[0]||LANGS[1])[2],user=JSON.stringify({heard:raw,reply_language:lname,context:B.ctx});
-  var job=geminiJSON(AI_SYS,user)
-   .then(function(t){return t||groqChat(AI_SYS,user)})
-   .then(function(t){return t||(KEYS.groq.length||KEYS.gemini.length?null:serverChat(AI_SYS,user))})
+  var B=buildCtx(),lname=(LANGS.filter(function(x){return x[0]===L})[0]||LANGS[1])[2],user=JSON.stringify({heard:raw,reply_language:lname,context:B.ctx}),sys=aiSys(L);
+  var noKeys=!KEYS.groq.length&&!KEYS.gemini.length&&!KEYS.openrouter.length,order=provOrder();
+  function go(i){if(i>=order.length)return Promise.resolve(null);return callProv(order[i],sys,user).then(function(t){return t||go(i+1)})}
+  var job=(noKeys?serverChat(sys,user):go(0))
    .then(function(t){var o=parseJSONLoose(t);return o?{obj:o,els:B.els}:null})
    .catch(function(){return null});
-  return Promise.race([job,new Promise(function(r){setTimeout(function(){r(null)},CFG.aiTimeoutMs)})]);
+  return Promise.race([job,new Promise(function(r){setTimeout(function(){r(null)},CFG.aiTimeoutMs)})]).then(function(r){if(!noKeys){if(r)aiWorked();else aiFailed()}return r});
 }
 var BLOCK=/phonepe|completeorder|confirmphonepe|confirmcodorder|upi|razorpay|paytm|gpay|pay online|placeorder|logout|log out|confirmcancel|confirmdelete|cancelorder|opencustomcancel|deleteaccount|submit/i;
 function setVal(el,v){
@@ -5597,9 +5651,10 @@ function userSaid(cues){   /* user ne sach mein ye bola? (transcript na ho to ro
   return false;
 }
 var SEARCH_CUES=["search","serch","सर्च","सर्छ","খুঁজ","খোঁজ","সার্চ","سرچ","khoj","खोज","dhund","dhoond","ढूंढ","ढूँढ","dikh","दिख","দেখা","دکھ","chahiye","चाहिए","चहिए","চাই","چاہیے","lao","लाओ","लाना","show","want","need","find","buy","order","add","daal","डाल","डालो","ऐड","एड","kharid","खरीद","দাও","দিন","ڈال"];
-function liveSys(){
+function liveSys(){return liveSys0()+(KB?" EXTRA SHOP INFORMATION given by the owner (true, use it when asked): "+KB:"")}
+function liveSys0(){
   var l=(LANGS.filter(function(x){return x[0]===UL()})[0]||LANGS[1])[2];
-  return "You are GoMandii's voice assistant inside an Indian grocery delivery app, ABOUT US (answer only when asked): The company and app name is spelled GoMandii (two i at the end). GoMandii was built by two brothers, Sonu Thakur and Shivam Thakur. Their journey: they come from a very middle-class family; they had a big idea but no money. With a lot of hard work they got this app ready in about 4 to 6 months, with no computer or PC setup, using only one smartphone. They started from a small town near Kolkata, and the app was started in October-November 2026. If anyone asks who developed or created you or the app, tell them this. Do not invent any other personal details. talking live with the shopper who cannot touch the phone. Speak "+l+" by default and follow the user if they switch language. Be warm and natural like a shop assistant, and keep each reply to ONE short sentence unless asked for more. "+
+  return "You are GoMandii's voice assistant inside an Indian grocery delivery app, ABOUT US (answer only when asked): The company and app name is spelled GoMandii (two i at the end). GoMandii was built by two brothers, Sonu Thakur and Shivam Thakur. Their journey: they come from a very middle-class family; they had a big idea but no money. With a lot of hard work they got this app ready in about 4 to 6 months, with no computer or PC setup, using only one smartphone. They started from a small town near Kolkata, and the app was started in October-November 2026. If anyone asks who developed or created you or the app, tell them this. Do not invent any other personal details. talking live with the shopper who cannot touch the phone. Speak ONLY "+l+", always; never switch to another language even if the user speaks one. Be warm and natural like a shop assistant, and keep each reply to ONE short sentence unless asked for more. "+
   "You control the app only through tools. RULES: (1) Before any action that depends on what is on screen, call get_screen; index and n numbers are valid only for the latest listing. (2) Do the action with a tool FIRST, then say what you did; never claim something is done unless the tool result says ok. (3) If unsure or something is missing, ask a short question; when asked what to buy, suggest from the products on screen. (4) If the user only asks to open the search box, call go_to search and ask what to search; never type text the user did not ask for. (5) To add to cart tap the product's ADD button or call add_to_cart. (6) Never pay online or choose online payment: tell the user to do it with their own finger. For cash on delivery call place_cod_order, ask the user to say yes aloud, then call it again. Logout and clearing the cart also need a spoken yes the same way. (7) When the user says bye/stop/enough call end_conversation. (8) For background noise or unclear speech stay silent or ask briefly to repeat. "+
   "(9) The moment you open any product page, read aloud from screen.product_details: its name, price, whether it is in stock (if in_stock is false say clearly it cannot be ordered right now), the bill rows with the grand total, and that cash on delivery costs cod_extra rupees extra while online payment has no extra charge. Keep it to a few short sentences. "+
   "(10) Whenever the user asks for total, bill, price or order summary (especially on the checkout page) read ALL rows of screen.bill one by one ending with the Grand total, never the items total alone. "+
