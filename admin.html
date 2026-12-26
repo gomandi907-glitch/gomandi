@@ -4894,63 +4894,157 @@ D.addEventListener('click',function(e){
 </script>
 <script type="text/plain" data-mf-gated id="gomandi-voice-control-v1">
 (function(){'use strict';
-/* Admin: Voice Control. Keys sirf yahin se dalte hain -> Firebase app_settings/voice_ai (customer app wahin se padhta hai). */
+/* Admin: Voice Control v2. Sab kuch Firebase app_settings/voice_ai (customer app wahin se padhta hai).
+   Brain: Groq / Gemini / OpenRouter. Local-only switch. Information for AI = app_settings/voice_ai_info. */
 if(window.__gmVC)return;window.__gmVC=true;
 function $(i){return document.getElementById(i)}
 function E(s){return esc(s)}
 try{tabs.voicectl='Voice Control'}catch(e){}
 function onTab(){try{return S.tab==='voicectl'}catch(e){return false}}
 function addNav(){if(document.querySelector('.navbtn[data-gm-vc]'))return;var ref=document.querySelector('.navbtn[data-gm-dc]')||(function(){var a=document.querySelectorAll('button.navbtn');return a[a.length-1]})();if(!ref||!ref.parentNode)return;
- var b=document.createElement('button');b.className='navbtn';b.setAttribute('data-gm-vc','1');b.setAttribute('onclick',"go('voicectl');closeNav()");b.textContent='🎙️ Voice Control';ref.parentNode.insertBefore(b,ref.nextSibling)}
+ var b=document.createElement('button');b.className='navbtn';b.setAttribute('data-gm-vc','1');b.setAttribute('onclick',"go('voicectl');closeNav()");b.textContent='\uD83C\uDF99\uFE0F Voice Control';ref.parentNode.insertBefore(b,ref.nextSibling)}
 addNav();setTimeout(addNav,1200);setTimeout(addNav,3000);
-function cur(){var a=(S.data&&S.data.app_settings)||{};return a.voice_ai||{}}
-function arr(v){if(!v)return[];if(typeof v==='string')return[v];return Object.keys(v).map(function(k){return v[k]})}
-var ON=null;
-function typing(){var a=document.activeElement;return!!(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.closest&&a.closest('#gmVCwrap'))}
-function row(id,label,val,ph,test){return '<div class="field"><label>'+label+'</label><div style="display:flex;gap:6px"><input id="'+id+'" type="password" autocomplete="off" spellcheck="false" placeholder="'+ph+'" value="'+E(val||'')+'" style="flex:1;font-family:monospace;font-size:13px">'+
- '<button type="button" class="btn amber" style="flex:none" onclick="gmVC.test(\''+id+'\',\''+test+'\')">Test</button></div><div id="'+id+'_r" style="font-size:12px;margin-top:3px"></div></div>'}
-window.renderVoiceCtl=function(){
-  var c=cur(),g=arr(c.gemini),q=arr(c.groq),on=ON===null?(c.enabled!==false):ON;
-  $('view').innerHTML='<div id="gmVCwrap"><div class="hero"><h2>Voice Control</h2><p>Customer app ka voice assistant yahin se chalta hai. Keys yahan dalo, Save dabao, bas. App mein "Hey GoMandii" bolkar use hota hai.</p></div>'+
-  '<div class="section"><div class="section-head"><div><h3>Voice assistant</h3><p>OFF karoge to customer app mein mic hi nahi chalega.</p></div><span class="chip">'+(on?'ON':'OFF')+'</span></div><button class="btn '+(on?'red':'green')+' full" onclick="gmVC.tgl()">'+(on?'Voice band karo (OFF)':'Voice chalu karo (ON)')+'</button></div>'+
-  '<div class="section"><h3>👂 Awaaz sunne ka tareeka</h3><p style="margin:0 0 8px;color:#6b7280;font-size:13px">Gemini Live sabse tez hai (awaaz se awaaz). Phone engine free aur turant sunta hai. Whisper Groq se sunta hai. Jo chuno wahi pehle chalega; wo na chale to dusra khud backup ban jaata hai.</p><div class="field"><select id="vcEngine"><option value="live"'+(c.engine==='live'?' selected':'')+'>Gemini Live (seedhi baatcheet, sabse tez) - Naya</option><option value="phone"'+((c.engine||'phone')!=='whisper'&&c.engine!=='live'?' selected':'')+'>Phone engine (instant sunna)</option><option value="whisper"'+(c.engine==='whisper'?' selected':'')+'>Groq Whisper</option></select></div><div class="field"><label>Gemini Live model (khali chhodo = automatic)</label><input id="vcLive" placeholder="gemini-3.8-live" value="'+E(c.liveModel||'')+'"></div><p style="margin:6px 0 0;color:#6b7280;font-size:12.5px">Gemini Live: \u201cHey GoMandii\u201d bolte hi Gemini se seedhi awaaz mein baat hoti hai (jaise LIA AI app). Chal na paye to apne aap Phone engine par aa jaata hai.</p></div>'+
-  '<div class="section"><h3>🧠 Gemini keys (dimag: samajhna + jawab)</h3><p style="margin:0 0 8px;color:#6b7280;font-size:13px">Kam se kam 1 zaruri, 2 tak dal sakte ho. Ek ki limit khatam ho to dusri chalu ho jaati hai. Free key: aistudio.google.com/apikey</p>'+
-  row('vcG1','Gemini key 1',g[0],'AIza...','gemini')+row('vcG2','Gemini key 2 (optional)',g[1],'AIza...','gemini')+
-  '<div class="field"><label>Gemini model (khali chhodo = automatic)</label><input id="vcModel" placeholder="gemini-3.5-flash-lite" value="'+E(c.model||'')+'"></div></div>'+
-  '<div class="section"><h3>👂 Groq keys (kaan: awaaz se text, Whisper)</h3><p style="margin:0 0 8px;color:#6b7280;font-size:13px">Kam se kam 1 zaruri, 3 tak dal sakte ho. Ek ki limit khatam ho to agli chalu. Free key: console.groq.com/keys</p>'+
-  row('vcQ1','Groq key 1',q[0],'gsk_...','groq')+row('vcQ2','Groq key 2 (optional)',q[1],'gsk_...','groq')+row('vcQ3','Groq key 3 (optional)',q[2],'gsk_...','groq')+'</div>'+
-  '<div class="section"><button class="btn green full" onclick="gmVC.save()">Save karo</button><p style="margin:10px 0 0;color:#6b7280;font-size:12.5px">Saari keys khatam ho jayein to customer app khud phone ki apni speech recognition par chalne lagta hai (kam accurate, par chalta rahta hai). Limit wapas aate hi apne aap Groq par laut aata hai.</p></div></div>';
+
+var PROVS=['groq','gemini','openrouter'];
+var META={
+ groq:{name:'Groq',sub:'Sabse tez (llama)',keys:3,ph:'gsk_...',get:'console.groq.com/keys',def:'llama-3.1-8b-instant',
+  models:[['llama-3.1-8b-instant','Sabse halka aur tez'],['llama-3.3-70b-versatile','Zyada samajhdar, phir bhi tez'],['meta-llama/llama-4-scout-17b-16e-instruct','Llama 4 Scout'],['openai/gpt-oss-20b','GPT-OSS 20B'],['qwen/qwen3-32b','Qwen3 32B']]},
+ gemini:{name:'Gemini',sub:'Google',keys:2,ph:'AIza...',get:'aistudio.google.com/apikey',def:'gemini-3.5-flash-lite',
+  models:[['gemini-3.5-flash-lite','Halka aur tez'],['gemini-3.1-flash-lite','Halka'],['gemini-3.8-flash','Zyada samajhdar']]},
+ openrouter:{name:'OpenRouter',sub:'Free models',keys:3,ph:'sk-or-...',get:'openrouter.ai/keys',def:'openrouter/free',
+  models:[['openrouter/free','Free (khud chunta hai)'],['liquid/lfm-3-1.7b:free','Liquid LFM 1.7B (free)'],['meta-llama/llama-3.3-70b-instruct:free','Llama 3.3 70B (free)'],['google/gemma-3-27b-it:free','Gemma 3 27B (free)']]}
 };
-function vals(id){var e=$(id);return e?String(e.value||'').trim():''}
-function setR(id,html){var e=$(id+'_r');if(e)e.innerHTML=html}
+function logo(p,sz){sz=sz||28;
+ if(p==='gemini')return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 32 32"><defs><linearGradient id="gmvcg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285f4"/><stop offset="1" stop-color="#a45cf0"/></linearGradient></defs><path d="M16 2c.8 7.6 6.4 13.2 14 14-7.6.8-13.2 6.4-14 14-.8-7.6-6.4-13.2-14-14C9.6 15.2 15.2 9.6 16 2z" fill="url(#gmvcg)"/></svg>';
+ if(p==='groq')return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#f55036"/><path d="M21.5 11.2A7 7 0 1 0 23 16h-7v2.6h4.2A4.5 4.5 0 1 1 19.6 12.8z" fill="#fff"/></svg>';
+ return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#334155"/><path d="M7 12h14l-3-3M25 20H11l3 3" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
+function cur(){var a=(S.data&&S.data.app_settings)||{};return a.voice_ai||{}}
+function curStatus(){var a=(S.data&&S.data.app_settings)||{};return a.voice_ai_status||null}
+function arr(v){if(!v)return[];if(typeof v==='string')return[v];return Object.keys(v).map(function(k){return v[k]})}
+var D=null,DIRTY=false,PAGE='main',OPEN='',RES={},INFO=null,DELAY=null,TIMES={};
+function fromCfg(c){
+ var pv=c.prov||{},o={enabled:c.enabled!==false,mode:c.mode==='local'?'local':'auto',engine:c.engine==='whisper'?'whisper':c.engine==='live'?'live':'phone',liveModel:c.liveModel||'',strategy:(c.strategy==='equal'||c.strategy==='order')?c.strategy:'auto',keys:{groq:arr(c.groq),gemini:arr(c.gemini),openrouter:arr(c.openrouter)},prov:{},tts:c.tts||{}};
+ PROVS.forEach(function(p){var x=pv[p]||{};var m=x.model;if(p==='gemini'&&!m)m=c.model||'';o.prov[p]={on:x.on!==false,model:String(m||'').trim()||(p==='groq'||p==='openrouter'?META[p].def:'')}});
+ return o}
+function draft(){if(!D||!DIRTY)D=fromCfg(cur());return D}
+function typing(){var a=document.activeElement;return!!(a&&/INPUT|TEXTAREA/.test(a.tagName)&&a.closest&&a.closest('#gmVCwrap'))}
+function val(id){var e=$(id);return e?String(e.value||'').trim():null}
+function collect(){ /* DOM -> draft, so a re-render never loses what was typed */
+ if(!D||PAGE!=='main'||!$('gmVCwrap'))return;
+ PROVS.forEach(function(p){var ks=[];for(var i=1;i<=META[p].keys;i++){var v=val('vc_'+p+i);if(v===null){ks=null;break}ks.push(v)}if(ks)D.keys[p]=ks;var m=val('vcm_'+p);if(m!==null&&$('vcm_'+p))D.prov[p].model=m||D.prov[p].model});
+ var e=val('vcEngine');if(e)D.engine=e;var l=val('vcLive');if(l!==null)D.liveModel=l;var s=val('vcStrat');if(s)D.strategy=s;
+ var t1=val('vcTtsV'),t2=val('vcTtsR');if(t1!==null)D.tts.voice=t1;if(t2!==null)D.tts.rate=t2}
+function ago(ms){try{return new Date(ms).toLocaleString()}catch(e){return''}}
+function stChip(p){var d=draft(),has=(d.keys[p]||[]).some(function(k){return k&&k.length>12});
+ if(!d.prov[p].on)return '<span class="chip" style="background:#f3f4f6;color:#6b7280">\u26AA BAND (inactive)</span>';
+ if(!has)return '<span class="chip" style="background:#fef3c7;color:#92400e">\uD83D\uDD11 KEY NAHI</span>';
+ var r=RES[p];if(r&&r.best)return '<span class="chip" style="background:#dcfce7;color:#166534">\uD83D\uDFE2 ACTIVE \u00B7 '+r.best+'ms</span>';
+ return '<span class="chip" style="background:#dcfce7;color:#166534">\uD83D\uDFE2 ACTIVE</span>'}
+function modelLabel(p,m){var f=META[p].models.filter(function(x){return x[0]===m})[0];return f?f[0]:(m||'Auto')}
+function dd(p){var d=draft(),m=d.prov[p].model,open=OPEN===p;
+ var rows=META[p].models.map(function(x){var t=TIMES[p+'|'+x[0]];return '<div onclick="gmVC.pick(\''+p+'\',\''+E(x[0])+'\')" style="display:flex;align-items:center;gap:10px;padding:11px 12px;border-top:1px solid #f1f5f9;cursor:pointer;'+(x[0]===m?'background:#f0fdf4':'')+'">'+logo(p,24)+'<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13.5px;word-break:break-all">'+E(x[0])+'</div><div style="font-size:11.5px;color:#6b7280">'+E(x[1])+(t?(' \u00B7 '+(t.ok?('<b style="color:#15803d">'+t.ms+'ms</b>'):'<b style="color:#b91c1c">chal nahi raha</b>')):'')+'</div></div>'+(x[0]===m?'<span style="color:#16a34a;font-weight:800">\u2713</span>':'')+'</div>'}).join('');
+ return '<div style="position:relative"><button type="button" onclick="gmVC.ddt(\''+p+'\')" style="width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;border:1.5px solid #d1d5db;border-radius:12px;background:#fff;text-align:left;font:inherit">'+logo(p,24)+'<span style="flex:1;min-width:0;font-weight:700;font-size:13.5px;word-break:break-all">'+E(modelLabel(p,m))+'</span><span style="color:#6b7280">'+(open?'\u25B2':'\u25BC')+'</span></button>'+
+ (open?'<div style="position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1.5px solid #d1d5db;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);z-index:30;overflow:hidden">'+rows+'<div style="padding:10px 12px;border-top:1px solid #f1f5f9"><div style="font-size:11.5px;color:#6b7280;margin-bottom:4px">Apna model naam likho (custom)</div><input id="vcm_'+p+'" value="'+E(m)+'" spellcheck="false" autocomplete="off" style="width:100%;font-family:monospace;font-size:13px" placeholder="'+E(META[p].def)+'"><button type="button" class="btn green full" style="margin-top:6px" onclick="gmVC.custom(\''+p+'\')">Yeh model lo</button></div></div>':'')+'</div>'}
+function keyRow(p,i,v){return '<div class="field"><label>'+META[p].name+' key '+i+(i>1?' (optional)':'')+'</label><div style="display:flex;gap:6px"><input id="vc_'+p+i+'" type="password" autocomplete="off" spellcheck="false" placeholder="'+META[p].ph+'" value="'+E(v||'')+'" style="flex:1;font-family:monospace;font-size:13px"><button type="button" class="btn amber" style="flex:none" onclick="gmVC.test(\''+p+'\','+i+')">Test</button></div><div id="vc_'+p+i+'_r" style="font-size:12px;margin-top:3px"></div></div>'}
+function provCard(p){var d=draft(),on=d.prov[p].on,m=META[p],h='';
+ for(var i=1;i<=m.keys;i++)h+=keyRow(p,i,d.keys[p][i-1]);
+ var r=RES[p],auto=r&&r.rows?('<div style="margin-top:8px;font-size:12.5px;background:#f8fafc;border-radius:10px;padding:8px 10px">'+r.rows+'</div>'):'';
+ return '<div class="section" style="border:1.5px solid '+(on?'#bbf7d0':'#e5e7eb')+'"><div style="display:flex;align-items:center;gap:10px">'+logo(p,36)+'<div style="flex:1;min-width:0"><h3 style="margin:0">'+m.name+'</h3><div style="font-size:12px;color:#6b7280">'+m.sub+'</div></div>'+stChip(p)+'</div>'+
+ '<button class="btn '+(on?'red':'green')+' full" style="margin-top:10px" onclick="gmVC.prov(\''+p+'\')">'+(on?'Deactivate (band karo)':'Activate (chalu karo)')+'</button>'+
+ '<div class="field" style="margin-top:12px"><label>Model</label>'+dd(p)+'</div>'+
+ '<button class="btn amber full" style="margin-bottom:10px" onclick="gmVC.auto(\''+p+'\')">\u26A1 Auto select: sabse tez chalne wala model khud chuno</button>'+auto+
+ '<div style="margin-top:10px">'+h+'</div><p style="margin:4px 0 0;color:#6b7280;font-size:12px">Free key: '+m.get+(p==='groq'?'. Groq key se awaaz sunna (Whisper) bhi chalta hai.':'')+'</p></div>'}
+function statusBanner(){var s=curStatus(),d=draft();
+ if(d.mode==='local')return '<div class="section" style="background:#fef3c7;border:1.5px solid #fcd34d"><b>\uD83D\uDFE1 Local command mode ON hai.</b><div style="font-size:12.5px;margin-top:4px">AI (Groq/Gemini/OpenRouter) band hai. Customer app sirf apne local commands se chal raha hai.</div></div>';
+ if(s&&s.local===true)return '<div class="section" style="background:#fee2e2;border:1.5px solid #fca5a5"><b>\uD83D\uDD34 Sabhi AI fail ho gaye, customer app Local command mode par chal raha hai.</b><div style="font-size:12.5px;margin-top:4px">'+(s.at?('Kab: '+E(ago(s.at))+'. '):'')+'Limit/key theek hote hi app khud wapas AI par aa jaata hai.</div></div>';
+ if(s&&s.local===false&&s.at)return '<div class="section" style="background:#dcfce7;border:1.5px solid #86efac"><b>\uD83D\uDFE2 AI wapas chal raha hai.</b><div style="font-size:12.5px;margin-top:4px">'+E(ago(s.at))+'</div></div>';
+ return ''}
+window.renderVoiceCtl=function(){
+ if(!$('view'))return;
+ if(PAGE==='info')return renderInfo();
+ var d=draft();
+ var eng='<div class="field"><select id="vcEngine"><option value="phone"'+(d.engine==='phone'?' selected':'')+'>Phone engine (instant sunna, fast, recommended)</option><option value="live"'+(d.engine==='live'?' selected':'')+'>Gemini Live (seedhi baatcheet, shuru hone mein der)</option><option value="whisper"'+(d.engine==='whisper'?' selected':'')+'>Groq Whisper</option></select></div><div class="field"><label>Gemini Live model (khali = automatic)</label><input id="vcLive" placeholder="gemini-3.8-live" value="'+E(d.liveModel)+'"></div>';
+ var strat='<div class="field"><select id="vcStrat"><option value="auto"'+(d.strategy==='auto'?' selected':'')+'>Auto: jo sabse tez ho wo pehle (recommended)</option><option value="equal"'+(d.strategy==='equal'?' selected':'')+'>Teeno barabar kaam baanten (har baar agla)</option><option value="order"'+(d.strategy==='order'?' selected':'')+'>Fixed: Groq, phir Gemini, phir OpenRouter</option></select></div>';
+ $('view').innerHTML='<div id="gmVCwrap"><div class="hero"><h2>Voice Control</h2><p>Customer app ka voice assistant yahin se chalta hai. Switch turant live hote hain; keys/models ke baad Save dabao.</p></div>'+statusBanner()+
+ '<div class="section"><div class="section-head"><div><h3>Voice assistant</h3><p>OFF karoge to customer app mein mic hi nahi chalega.</p></div><span class="chip">'+(d.enabled?'ON':'OFF')+'</span></div><button class="btn '+(d.enabled?'red':'green')+' full" onclick="gmVC.master()">'+(d.enabled?'Voice band karo (OFF)':'Voice chalu karo (ON)')+'</button></div>'+
+ '<div class="section"><div class="section-head"><div><h3>Local command mode</h3><p>ON karoge to AI (teeno) band, sirf app ke apne local commands chalenge. Koi API use nahi hogi.</p></div><span class="chip">'+(d.mode==='local'?'ON':'OFF')+'</span></div><button class="btn '+(d.mode==='local'?'green':'amber')+' full" onclick="gmVC.local()">'+(d.mode==='local'?'AI wapas chalu karo':'Local command par switch karo')+'</button><p style="margin:8px 0 0;color:#6b7280;font-size:12.5px">Agar teeno AI fail ho jayein to customer app khud 1 minute ke liye local par chala jaata hai aur upar laal notice aata hai.</p></div>'+
+ '<div class="section"><h3>\u26A1 AI kaise kaam kare</h3>'+strat+'</div>'+
+ PROVS.map(provCard).join('')+
+ '<div class="section"><h3>\uD83D\uDC42 Awaaz sunne ka tareeka</h3>'+eng+'</div>'+
+ '<div class="section"><div class="section-head"><div><h3>\uD83D\uDD0A Awaaz (voice) style</h3><p>Jaldi aane wala: abhi sirf jagah rakhi hai, app mein asar nahi.</p></div><span class="chip">Jaldi</span></div><div class="field"><label>Awaaz</label><select id="vcTtsV"><option value="">Phone ki default awaaz</option><option value="female"'+(d.tts.voice==='female'?' selected':'')+'>Female</option><option value="male"'+(d.tts.voice==='male'?' selected':'')+'>Male</option></select></div><div class="field"><label>Bolne ki speed</label><select id="vcTtsR"><option value="1">Normal</option><option value="1.15"'+(d.tts.rate==='1.15'?' selected':'')+'>Thodi tez</option><option value="0.9"'+(d.tts.rate==='0.9'?' selected':'')+'>Thodi dheemi</option></select></div></div>'+
+ '<div class="section"><button class="btn green full" onclick="gmVC.save()">Save karo</button></div>'+
+ '<div class="section"><div class="section-head"><div><h3>\uD83E\uDDE0 Information for AI</h3><p>AI ko apni dukaan ki baatein sikhao (delivery time, offers, address...). AI inhe sach maanke jawab dega.</p></div></div><button class="btn amber full" onclick="gmVC.info()">Information for AI kholo</button></div></div>';
+ var w=$('gmVCwrap');if(w&&!w.__b){w.__b=1;w.addEventListener('input',function(){DIRTY=true});w.addEventListener('change',function(){DIRTY=true})}
+};
+function save(parts,msg){return db.ref('app_settings/voice_ai').update(parts).then(function(){if(msg)notify(msg,'success')},function(e){notify('Save nahi hua: '+(e&&e.message||e),'error')})}
+function fullObj(){collect();var d=D,o={enabled:d.enabled,mode:d.mode,engine:d.engine,liveModel:d.liveModel,strategy:d.strategy,prov:{},groq:[],gemini:[],openrouter:[],tts:{voice:d.tts.voice||'',rate:d.tts.rate||'1'},updatedAt:firebase.database.ServerValue.TIMESTAMP};
+ PROVS.forEach(function(p){o.prov[p]={on:d.prov[p].on,model:d.prov[p].model||''};o[p]=(d.keys[p]||[]).filter(Boolean)});
+ o.model=o.prov.gemini.model||'';return o}
 window.gmVC={
- tgl:function(){var c=cur();var on=ON===null?(c.enabled!==false):ON;ON=!on;window.renderVoiceCtl()},
+ master:function(){collect();var d=draft();d.enabled=!d.enabled;DIRTY=true;save({enabled:d.enabled},d.enabled?'Voice chalu ho gaya':'Voice band ho gaya');window.renderVoiceCtl()},
+ local:function(){collect();var d=draft();d.mode=d.mode==='local'?'auto':'local';DIRTY=true;save({mode:d.mode},d.mode==='local'?'Local command mode ON (AI band)':'AI wapas chalu');window.renderVoiceCtl()},
+ prov:function(p){collect();var d=draft();d.prov[p].on=!d.prov[p].on;DIRTY=true;save({['prov/'+p+'/on']:d.prov[p].on},META[p].name+(d.prov[p].on?' active':' deactive'));window.renderVoiceCtl()},
+ ddt:function(p){collect();OPEN=OPEN===p?'':p;window.renderVoiceCtl()},
+ pick:function(p,m){collect();draft().prov[p].model=m;DIRTY=true;OPEN='';window.renderVoiceCtl()},
+ custom:function(p){var v=val('vcm_'+p);if(!v){notify('Model ka naam likho','error');return}collect();D.prov[p].model=v;DIRTY=true;OPEN='';window.renderVoiceCtl()},
  save:async function(){
-  var c=cur(),on=ON===null?(c.enabled!==false):ON;
-  var g=[vals('vcG1'),vals('vcG2')].filter(Boolean),q=[vals('vcQ1'),vals('vcQ2'),vals('vcQ3')].filter(Boolean),m=vals('vcModel'),eng=vals('vcEngine')==='whisper'?'whisper':vals('vcEngine')==='live'?'live':'phone',lm=vals('vcLive');
-  var bad=g.concat(q).filter(function(k){return k.length<20||/\s/.test(k)});
+  collect();var d=D,any=PROVS.some(function(p){return(d.keys[p]||[]).some(Boolean)});
+  var bad=[];PROVS.forEach(function(p){(d.keys[p]||[]).filter(Boolean).forEach(function(k){if(k.length<20||/\s/.test(k))bad.push(k)})});
   if(bad.length){notify('Koi key adhoori/galat lag rahi hai (space ya chhoti)','error');return}
-  if(on&&(!g.length||!q.length)){notify('Gemini ki kam se kam 1 aur Groq ki kam se kam 1 key zaruri hai','error');return}
-  try{await db.ref('app_settings/voice_ai').set({enabled:on,gemini:g,groq:q,model:m,engine:eng,liveModel:lm,updatedAt:firebase.database.ServerValue.TIMESTAMP});ON=null;notify('Voice Control save ho gaya, customer app mein live','success')}
+  if(d.enabled&&d.mode!=='local'&&!any){notify('Kam se kam ek key (Groq/Gemini/OpenRouter) zaruri hai','error');return}
+  try{await db.ref('app_settings/voice_ai').update(fullObj());DIRTY=false;notify('Voice Control save ho gaya, customer app mein live','success');window.renderVoiceCtl()}
   catch(e){notify('Save nahi hua: '+(e&&e.message||e),'error')}
  },
- test:async function(id,kind){
-  var k=vals(id);if(!k){setR(id,'<span style="color:#b45309">Pehle key daalo</span>');return}
-  setR(id,'<span style="color:#6b7280">Check ho raha hai...</span>');
-  try{
-   if(kind==='groq'){var r=await fetch('https://api.groq.com/openai/v1/models',{headers:{Authorization:'Bearer '+k}});
-    setR(id,r.status===200?'<span style="color:#15803d">✅ Key sahi hai</span>':r.status===429?'<span style="color:#b45309">⚠ Key sahi hai par abhi limit poori</span>':(r.status===401||r.status===403)?'<span style="color:#b91c1c">❌ Key galat hai</span>':'<span style="color:#b91c1c">❌ Error '+r.status+'</span>');return}
-   var models=[vals('vcModel'),'gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash'].filter(function(x,i,a){return x&&a.indexOf(x)===i}),last=0;
-   for(var i=0;i<models.length;i++){
-    var r2=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[i]+':generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'hi'}]}],generationConfig:{maxOutputTokens:5}})});
-    last=r2.status;if(r2.status===404)continue;
-    setR(id,r2.status===200?'<span style="color:#15803d">✅ Key sahi hai ('+E(models[i])+')</span>':r2.status===429?'<span style="color:#b45309">⚠ Key sahi hai par abhi limit poori</span>':'<span style="color:#b91c1c">❌ Key galat / error '+r2.status+'</span>');return}
-   setR(id,'<span style="color:#b91c1c">❌ Koi model nahi mila (error '+last+'). Upar model ka naam likhkar dobara Test karo</span>');
-  }catch(e){setR(id,'<span style="color:#b91c1c">❌ Network error</span>')}
- }
+ test:async function(p,i){var id='vc_'+p+i,k=val(id);var out=function(h){var e=$(id+'_r');if(e)e.innerHTML=h};
+  if(!k){out('<span style="color:#b45309">Pehle key daalo</span>');return}
+  out('<span style="color:#6b7280">Check ho raha hai...</span>');
+  var m=val('vcm_'+p)||draft().prov[p].model||META[p].def,r=await probe(p,m,k);
+  if(r.ok)out('<span style="color:#15803d">\u2705 Key sahi hai ('+E(m)+', '+r.ms+'ms)</span>');
+  else if(r.s===429)out('<span style="color:#b45309">\u26A0 Key sahi hai par abhi limit poori</span>');
+  else if(r.s===401||r.s===403)out('<span style="color:#b91c1c">\u274C Key galat hai</span>');
+  else if(r.s===404||r.s===400)out('<span style="color:#b91c1c">\u274C Yeh model is key se nahi mila ('+r.s+'). Dusra model chuno</span>');
+  else out('<span style="color:#b91c1c">\u274C Error '+(r.s||'network')+'</span>')},
+ auto:async function(p){collect();var d=D,k=(d.keys[p]||[]).filter(function(x){return x&&x.length>12})[0];
+  if(!k){notify(META[p].name+' ki key pehle daalo','error');return}
+  RES[p]={rows:'<span style="color:#6b7280">Saare models check ho rahe hain...</span>'};window.renderVoiceCtl();
+  var list=META[p].models.map(function(x){return x[0]});
+  var out=await Promise.all(list.map(function(m){return probe(p,m,k).then(function(r){TIMES[p+'|'+m]=r;return{m:m,r:r}})}));
+  var okk=out.filter(function(x){return x.r.ok}).sort(function(a,b){return a.r.ms-b.r.ms}),rows=out.map(function(x){return '<div>'+(x.r.ok?'\u2705':'\u274C')+' '+E(x.m)+' \u2014 '+(x.r.ok?x.r.ms+'ms':(x.r.s===429?'limit poori':('nahi chala ('+(x.r.s||'net')+(x.r.err?': '+E(x.r.err):'')+')')))+'</div>'}).join('');
+  if(okk.length){D.prov[p].model=okk[0].m;DIRTY=true;RES[p]={best:okk[0].r.ms,rows:rows+'<div style="margin-top:6px;color:#166534"><b>\u26A1 Sabse tez: '+E(okk[0].m)+' ('+okk[0].r.ms+'ms). Chun liya, Save dabao.</b></div>'};notify(META[p].name+': sabse tez model chun liya, Save karo','success')}
+  else{RES[p]={rows:rows+'<div style="margin-top:6px;color:#b91c1c">Koi model nahi chala. Key ya limit check karo.</div>'};notify('Koi model nahi chala','error')}
+  window.renderVoiceCtl()},
+ info:function(){collect();PAGE='info';INFO=null;loadInfo();window.renderVoiceCtl();try{window.scrollTo(0,0)}catch(e){}},
+ back:function(){PAGE='main';window.renderVoiceCtl();try{window.scrollTo(0,0)}catch(e){}},
+ add:async function(){var t=$('vcInfoTxt'),v=t?String(t.value||'').trim():'';if(!v){notify('Pehle kuch likho','error');return}
+  if(v.length>600){notify('Ek baar mein 600 akshar tak likho','error');return}
+  try{var ref=db.ref('app_settings/voice_ai_info').push();var o={t:v,at:Date.now()};await ref.set(o);INFO=INFO||{};INFO[ref.key]=o;t.value='';var c=$('vcInfoCnt');if(c)c.textContent='0 / 600';notify('Information save ho gayi','success');fillList()}
+  catch(e){notify('Save nahi hua: '+(e&&e.message||e),'error')}},
+ del:function(id,btn){if(btn.__arm){db.ref('app_settings/voice_ai_info/'+id).remove().then(function(){if(INFO)delete INFO[id];fillList();notify('Delete ho gayi','success')},function(e){notify('Delete nahi hua','error')});return}
+  btn.__arm=1;btn.textContent='Pakka delete?';btn.style.background='#dc2626';btn.style.color='#fff';setTimeout(function(){btn.__arm=0;btn.textContent='Delete';btn.style.background='';btn.style.color=''},3000)},
+ cnt:function(){var t=$('vcInfoTxt'),c=$('vcInfoCnt');if(t&&c)c.textContent=String(t.value.length)+' / 600'}
 };
+async function probe(p,m,k){var t0=Date.now();try{var r,j=null;
+ if(p==='gemini')r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'Say ok'}]}],generationConfig:{maxOutputTokens:64}})});
+ else{var b={model:m,messages:[{role:'user',content:'Say ok'}],max_tokens:8};if(/gpt-oss/i.test(m)){b.reasoning_effort='low';b.max_tokens=200}
+  r=await fetch(p==='groq'?'https://api.groq.com/openai/v1/chat/completions':'https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+k,'Content-Type':'application/json'},body:JSON.stringify(b)})}
+ var ms=Date.now()-t0;try{j=await r.json()}catch(e){}
+ var txt='';try{if(p==='gemini'){((j.candidates[0].content.parts)||[]).forEach(function(x){if(x.text)txt+=x.text})}else txt=j.choices[0].message.content||''}catch(e){}
+ var err='';try{err=String((j&&j.error&&(j.error.message||j.error))||'').slice(0,70)}catch(e){}
+ if(r.status===200&&!String(txt).trim())return{ok:false,s:200,ms:ms,err:'khali jawab aaya'};
+ return{ok:r.status===200,s:r.status,ms:ms,err:err}}catch(e){return{ok:false,s:0,ms:0,err:'network'}}}
+function loadInfo(){db.ref('app_settings/voice_ai_info').once('value').then(function(sn){INFO=sn.val()||{};fillList()},function(){INFO={};fillList()})}
+function fillList(){var box=$('vcInfoList');if(!box)return;
+ if(INFO===null){box.innerHTML='<p style="color:#6b7280">Load ho raha hai...</p>';return}
+ var a=Object.keys(INFO).map(function(k){return{id:k,t:INFO[k]&&INFO[k].t||'',at:INFO[k]&&INFO[k].at||0}}).sort(function(x,y){return y.at-x.at});
+ box.innerHTML=a.length?a.map(function(x){return '<div style="border:1.5px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin-bottom:8px"><div style="font-size:14px;white-space:pre-wrap;word-break:break-word">'+E(x.t)+'</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px"><span style="font-size:11.5px;color:#6b7280">'+E(ago(x.at))+'</span><button type="button" class="btn amber" style="padding:6px 14px" onclick="gmVC.del(\''+x.id+'\',this)">Delete</button></div></div>'}).join(''):'<p style="color:#6b7280">Abhi koi information save nahi hai.</p>'}
+function renderInfo(){
+ $('view').innerHTML='<div id="gmVCwrap"><div class="hero"><h2>Information for AI</h2><p>Yahan jo likhoge AI wahi sach maanke customers ko batayega. Likho, Save dabao. Delete bhi kar sakte ho.</p></div>'+
+ '<div class="section"><button class="btn amber" onclick="gmVC.back()">\u2190 Voice Control par wapas</button></div>'+
+ '<div class="section"><h3>Nayi information likho</h3><div class="field"><textarea id="vcInfoTxt" rows="5" maxlength="600" spellcheck="true" placeholder="Jaise: Delivery 10 minute mein hoti hai. Dhapa aur Salt Lake mein service hai." oninput="gmVC.cnt()" style="width:100%;font-size:15px;line-height:1.4"></textarea><div id="vcInfoCnt" style="text-align:right;font-size:12px;color:#6b7280">0 / 600</div></div><button class="btn green full" onclick="gmVC.add()">Save karo</button></div>'+
+ '<div class="section"><h3>Saved information</h3><div id="vcInfoList"></div></div></div>';
+ fillList()}
 var prevRender=window.render;
-if(typeof prevRender==='function')window.render=function(){if(onTab()){if(typing())return;try{window.renderVoiceCtl()}catch(e){console.error(e)}return}return prevRender.apply(this,arguments)};
+if(typeof prevRender==='function')window.render=function(){if(onTab()){if(typing()||PAGE==='info'&&$('vcInfoTxt')&&$('vcInfoTxt').value)return;try{window.renderVoiceCtl()}catch(e){console.error(e)}return}return prevRender.apply(this,arguments)};
 })();
 </script>
 <style id="gm-admin-app">

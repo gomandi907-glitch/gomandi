@@ -5344,7 +5344,8 @@ function geminiJSON(sys,user){
 }
 function groqChat(sys,user){
   var keys=usable("groq");if(!keys.length)return Promise.resolve(null);
-  var gm_=KEYS.prov.groq.model||"llama-3.1-8b-instant",bo_={model:gm_,messages:[{role:"system",content:sys},{role:"user",content:user}],temperature:.1,max_tokens:200};if(/llama/i.test(gm_))bo_.response_format={type:"json_object"};var body=JSON.stringify(bo_);
+  var gm_=KEYS.prov.groq.model||"llama-3.1-8b-instant",bo_={model:gm_,messages:[{role:"system",content:sys},{role:"user",content:user}],temperature:.1,max_tokens:200};if(/llama/i.test(gm_))bo_.response_format={type:"json_object"};if(/gpt-oss/i.test(gm_)){bo_.reasoning_effort="low";bo_.max_tokens=500}   /* thinking model: keep thinking short so the answer is never cut empty */
+  var body=JSON.stringify(bo_);
   function loop(i){
     if(i>=keys.length)return Promise.resolve(null);
     return fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+keys[i],"Content-Type":"application/json"},body:body})
