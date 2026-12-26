@@ -4485,7 +4485,7 @@ function webBegin(){
       handleText(tx);
     }
   };
-  rec.onend=function(){st.recRunning=false;if(st.rec===rec)st.rec=null};
+  rec.onend=function(){st.recRunning=false;if(st.rec===rec){st.rec=null;setTimeout(function(){try{if(st.web&&!st.rec&&!st.recRunning&&!st.speaking&&!st.webPaused&&!st.live&&!st.liveStarting&&!st.vsPause&&!document.hidden)webBegin()}catch(e){}},60)}};   /* phone ends listening every few seconds: reopen at once (no gap) */
   rec.onerror=function(ev){
     var er=ev&&ev.error;
     if(er==="not-allowed"||er==="service-not-allowed"||er==="audio-capture"||er==="network"||er==="language-not-supported"){
@@ -5311,7 +5311,7 @@ var AI_SYS="You are GoMandii's voice assistant inside an Indian grocery shopping
  'type {index,text} (index from context.inputs). search {query}. open_product {n} (n = position in products_on_screen, 1 = first) or {query}. add_to_cart / remove_from_cart / wishlist_add / wishlist_remove {n} or {query}, optional qty; with neither n nor query they apply to the product currently open or last used. '+
  'goto {target: home|categories|orders|profile|wishlist|address|cart|search|settings|back}. open_category {query}. scroll {dir: up|down}. answer {} (only talk). none {}. '+
  'Rules: only the FIRST step may use index or n from context; later steps must use query/target (the screen changes after step 1). Max 4 steps, e.g. "search dairy milk then open the first product" = [search, open_product n=1]. Use the ADD button of a product ([title] shown in the button label) or add_to_cart. '+
- '"say" must describe ONLY actions that are really in steps (never claim you did or will do something without a matching step; to do something you MUST output steps). "say" = ONE short friendly sentence in reply_language telling what you did, like a helpful shop assistant (e.g. "Dairy Milk search kar diya"). If unsure or something is missing, return a single step {"action":"answer"} and ask a short question in say. Set confirm:true with a yes/no question in say only when the action is ambiguous or significant, never for simple navigation. '+
+ '"say" must describe ONLY actions that are really in steps (never claim you did or will do something without a matching step; to do something you MUST output steps). "say" = ONE short friendly sentence in reply_language telling what you did, like a helpful shop assistant (e.g. "Dairy Milk search kar diya"). If the input looks like noise, background talk, an echo or is not addressed to you, return {"action":"none"} and say nothing. Ask a question only when the user clearly asked for an action and one detail is missing; never ask \"what do you want to say\". Set confirm:true with a yes/no question in say only when the action is ambiguous or significant, never for simple navigation. '+
  'CONTEXT.bill = bill rows of the page (read the grand total from it, never answer a total from items only); CONTEXT.product_details = the open product (price, in_stock, cod_extra); CONTEXT.cart_items = cart. '+
  'If the speech is clearly not meant for the app (background talk, TV, noise, a stray word) return {"steps":[{"action":"none"}]}. Answer questions about the screen, cart, prices or how to use the app from CONTEXT. '+
  "NEVER place an order, pay, pick online payment, cancel/delete anything or log out: instead use answer and tell the user to say 'cash on delivery' (COD only) or press the button themselves.";
@@ -5502,7 +5502,7 @@ function runAI(r,L,raw){
   if(!steps.length)return false;
   var first=String(steps[0].action||"none");
   if(first==="none"&&steps.length===1)return"none";
-  if(first==="answer"&&steps.length===1){speak(say||M(L,"nope"),L,raw);return true}
+  if(first==="answer"&&steps.length===1){if(!st.curWake&&/[?？؟]\s*$/.test(say)){say_cap(raw,"(unclear - ignored)");return"none"}speak(say||M(L,"nope"),L,raw);return true}   /* noise/echo must never make the assistant ask "what do you want?" again and again */
   if(o.confirm===true&&say){
     st.pending={kind:"ai",until:Date.now()+20000,run:function(L2){runSteps(steps,r.els,L2,raw,"")}};speak(say,L,raw);return true;
   }
@@ -5564,7 +5564,7 @@ function handleText(raw){
   if(!wk&&!awake()&&!peekPending()){say_cap(raw,"(wake word nahi mila - ignore)");return}
   if(wk){rest=stripWake(t,wk);st.awakeUntil=now+CFG.awakeMs;if(!rest){if(liveUsable()&&startLive("",function(){speak(M(L,"ready"),L,raw)}))return;speak(M(L,"ready"),L,raw);return}}
   st.awakeUntil=now+CFG.awakeMs;
-  rest=bridge(rest);
+  rest=bridge(rest);st.curWake=!!wk;
   if(st.live){liveSendText(raw);return}
   if(liveUsable()){
     var rawKeep=raw;
@@ -5583,6 +5583,7 @@ function handleText(raw){
       if(res==="none"){if(wk)speak(M(L,"nope"),L,raw);else say_cap(raw,"");return}
       if(res)return}
     if(!tried){try{done=route(rest,raw,L)}catch(e){done=false}if(done)return}
+    if(!wk){say_cap(raw,"(unclear - ignored)");return}
     speak(M(L,"nope"),L,raw);
   });
 }
