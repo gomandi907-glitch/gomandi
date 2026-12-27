@@ -10184,5 +10184,108 @@ arm();
 /* faster page opening: same slide, just shorter (was 0.3-0.45 s) */
 .page-overlay,#categoryPageDrawer,#profileDrawer,#locationDrawer,#productDetailFullScreen,#checkoutDrawer,#gmCk,#searchPage{transition-duration:.14s!important}
 </style>
+<script id="gm-boost">
+(function(){"use strict";
+/* GoMandii boost: additive helpers only. Kill switch: localStorage gm_boost_off="1" (all) or gm_boost_off_<part>="1". Any failure falls back to the old behaviour. */
+var W=window,D=document,LS=null;
+try{LS=W.localStorage}catch(e){}
+function flag(n){try{return !(LS&&(LS.getItem("gm_boost_off")==="1"||LS.getItem("gm_boost_off_"+n)==="1"))}catch(e){return true}}
+if(W.GMBoost||!flag("all_"))return;
+var B=W.GMBoost={version:"1.0",t0:Date.now()};
+function guard(fn){return function(){try{return fn.apply(this,arguments)}catch(e){try{B.log("warn","boost","guarded error",{m:String(e&&e.message||e).slice(0,120)})}catch(x){}}}}
+
+/* ---------- 26 structured logs (quiet unless gm_debug=1) ---------- */
+var LOGS=[],TRACE=Math.random().toString(36).slice(2,10);
+B.traceId=TRACE;
+B.log=function(level,mod,msg,meta){
+  var r={level:level,ts:new Date().toISOString(),traceId:TRACE,module:mod,message:String(msg).slice(0,200),meta:meta||{}};
+  LOGS.push(r);if(LOGS.length>200)LOGS.shift();
+  try{if(LS&&LS.getItem("gm_debug")==="1")console[level==="error"?"error":level==="warn"?"warn":"log"](JSON.stringify(r))}catch(e){}
+  return r};
+function rid(){return TRACE+"-"+Math.random().toString(36).slice(2,8)}
+B.rid=rid;
+/* 24 idempotency key helper (new random key per user action; reuse the SAME key when retrying that action) */
+B.idem=function(){return "gm-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10)};
+
+/* ---------- 31 latency (rolling P95, in memory; no visible UI) ---------- */
+var LAT={};
+function rec(key,ms){var a=LAT[key]||(LAT[key]=[]);a.push(ms);if(a.length>100)a.shift();if(ms>4000)B.log("warn","net","slow call",{key:key,ms:Math.round(ms)})}
+B.p95=function(key){var a=(LAT[key]||[]).slice().sort(function(x,y){return x-y});return a.length?Math.round(a[Math.min(a.length-1,Math.ceil(a.length*.95)-1)]):null};
+B.stats=function(){var o={};Object.keys(LAT).forEach(function(k){var a=LAT[k];o[k]={n:a.length,p95:B.p95(k),last:Math.round(a[a.length-1])}});return o};
+
+/* ---------- 27/28/18 trace id, timeout and 429 retry: ONLY for our own /api/ calls ---------- */
+if(flag("fetch")&&typeof W.fetch==="function"){
+  var of=W.fetch;
+  W.fetch=function(input,init){
+    var u;try{u=typeof input==="string"?input:(input&&input.url)||""}catch(e){u=""}
+    var mine=false;try{mine=typeof input==="string"&&/^\/api\//.test(u)}catch(e){}
+    if(!mine)return of.apply(this,arguments);                      /* Razorpay, Firebase, Mappls, Cloudinary, AI: untouched */
+    var t0=performance.now(),key=u.split("?")[0],opt=init||{},method=String(opt.method||"GET").toUpperCase();
+    try{
+      var h=new Headers(opt.headers||{});if(!h.has("x-trace-id"))h.set("x-trace-id",rid());
+      var o2={};for(var k in opt)o2[k]=opt[k];o2.headers=h;
+      var tm=null,ctl=null;
+      if(method==="GET"&&!opt.signal&&typeof AbortController==="function"){ctl=new AbortController();o2.signal=ctl.signal;tm=setTimeout(function(){try{ctl.abort()}catch(e){}},20000)}   /* only reads time out; payments/writes are never cut */
+      var run=function(n){return of.call(W,input,o2).then(function(r){
+        if(r&&r.status===429&&method==="GET"&&n<1){var ra=parseFloat(r.headers.get("retry-after"))||1;return new Promise(function(ok){setTimeout(ok,Math.min(ra,5)*1000)}).then(function(){return run(n+1)})}
+        return r})};
+      return run(0).then(function(r){clearTimeout(tm);rec(key,performance.now()-t0);if(r&&r.status>=500)B.log("error","net","server error",{key:key,status:r.status});return r},
+        function(e){clearTimeout(tm);rec(key,performance.now()-t0);B.log("warn","net","request failed",{key:key,err:String(e&&e.name||e)});throw e})
+    }catch(e){return of.apply(this,arguments)}
+  };
+}
+
+/* ---------- 3 lazy images (never touches images already marked, nor the first screen) ---------- */
+if(flag("img")){
+  var fix=guard(function(im){
+    if(!im||im.tagName!=="IMG"||im.__gmB)return;im.__gmB=1;
+    if(!im.hasAttribute("decoding"))im.decoding="async";
+    if(im.hasAttribute("loading")||im.hasAttribute("fetchpriority")||im.complete)return;
+    if(im.closest("#gmSplash,#loadingScreen,[data-gm-eager]"))return;
+    var r=im.getBoundingClientRect();if(r.top<(W.innerHeight||700)*1.3&&r.bottom>-50&&r.width>0)return;   /* visible / near the first screen: leave as is */
+    im.loading="lazy"});
+  var scan=guard(function(root){if(!root)return;if(root.tagName==="IMG"){fix(root);return}if(root.querySelectorAll){var l=root.querySelectorAll("img:not([loading])");for(var i=0;i<l.length&&i<400;i++)fix(l[i])}});
+  var start=guard(function(){
+    scan(D.body);
+    new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var a=ms[i].addedNodes;for(var j=0;j<a.length;j++)if(a[j].nodeType===1)scan(a[j])}}).observe(D.body,{childList:true,subtree:true})});
+  if(D.body)start();else D.addEventListener("DOMContentLoaded",start,{once:true});
+}
+
+/* ---------- 1 small cache with TTL + stale-while-revalidate (helper for read-only data) ---------- */
+var MEM={};
+B.cache={get:function(key,loader,o){o=o||{};var ttl=o.ttl||60000,swr=o.swr||300000,now=Date.now(),e=MEM[key];
+  var load=function(){var p=Promise.resolve().then(loader).then(function(v){MEM[key]={v:v,at:Date.now()};return v});if(e)p.catch(function(){});return p};
+  if(e&&now-e.at<ttl)return Promise.resolve(e.v);
+  if(e&&now-e.at<ttl+swr){load().catch(function(){});return Promise.resolve(e.v)}
+  return load()},clear:function(k){if(k)delete MEM[k];else MEM={}}};
+
+/* ---------- 21/25 background queue with a small concurrency cap (helper) ---------- */
+var Q=[],run_=0,CAP=2;
+B.queue=function(fn){return new Promise(function(ok,no){Q.push({fn:fn,ok:ok,no:no});pump()})};
+function pump(){while(run_<CAP&&Q.length){var j=Q.shift();run_++;(function(j){var done=function(){run_--;pump()};
+  var go=function(){Promise.resolve().then(j.fn).then(function(v){j.ok(v);done()},function(e){j.no(e);done()})};
+  if(W.requestIdleCallback)W.requestIdleCallback(go,{timeout:2000});else setTimeout(go,50)})(j)}}
+
+/* ---------- 17 safe text helper ---------- */
+B.esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+
+/* ---------- errors are only collected for diagnostics (nothing is hidden from the console) ---------- */
+W.addEventListener("error",function(e){try{B.log("error","window",e.message||"error",{src:String(e.filename||"").split("/").pop(),line:e.lineno})}catch(x){}});
+W.addEventListener("unhandledrejection",function(e){try{B.log("error","promise",String(e.reason&&e.reason.message||e.reason||"rejection"))}catch(x){}});
+
+/* ---------- 29 smoke check: B.smoke() in the console ---------- */
+B.smoke=function(){
+  var ids=["homeScreen","searchInput","searchPageInput","cartBar","profileDrawer","categoryPageDrawer","checkoutDrawer","paymentModal","codConfirmModal","voiceSearchModal"];
+  var fns=["openSearchPage","openProfileDrawer","openCheckout","closeCheckout","openCodConfirmModal"];
+  var out=[];ids.forEach(function(i){out.push([("#"+i),!!D.getElementById(i)])});fns.forEach(function(f){out.push([(f+"()"),typeof W[f]==="function"])});
+  var bad=out.filter(function(x){return!x[1]});return{pass:out.length-bad.length,fail:bad.map(function(x){return x[0]}),total:out.length}};
+
+/* ---------- 32 diagnostics (secrets never exported: only key NAMES and sizes) ---------- */
+B.diag=function(){
+  var ls=[];try{for(var i=0;i<LS.length;i++){var k=LS.key(i);ls.push({k:k,len:String(LS.getItem(k)||"").length,hidden:/key|token|secret|pass|otp|auth|cred|session/i.test(k)})}}catch(e){}
+  return {version:B.version,traceId:TRACE,upMs:Date.now()-B.t0,ua:navigator.userAgent,online:navigator.onLine,perfMode:(LS&&LS.getItem("mf_perf_mode"))||"normal",latency:B.stats(),logs:LOGS.slice(-50),storage:ls.map(function(x){return x.hidden?{k:x.k,len:"redacted"}:{k:x.k,len:x.len}}),smoke:B.smoke()}};
+B.log("info","boost","loaded",{v:B.version});
+})();
+</script>
 </body>
 </html>
