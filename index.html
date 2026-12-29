@@ -4468,7 +4468,7 @@ function webBegin(){
           st.itT=setTimeout(function(){try{
             if(st.itTx!==tx||st.speaking||st.live||Date.now()<st.mutedUntil)return;
             if(!quickCmd(tx))return;
-            st.itDone={tx:coreOf(tx),at:Date.now()};st.lastWeb=tx;st.lastWebAt=Date.now();handleText(tx);
+            st.itDone={tx:coreOf(tx),at:Date.now()};st.lastWeb=tx;st.lastWebAt=Date.now();st.curConf=0;handleText(tx);
           }catch(e){}},420);
         }
         continue;
@@ -4482,7 +4482,7 @@ function webBegin(){
       if(tx===st.lastWeb&&Date.now()-st.lastWebAt<2500)continue;
       st.lastWeb=tx;st.lastWebAt=Date.now();
       if(st.speaking||Date.now()<st.mutedUntil)continue;     /* apni hi awaaz na sune */
-      handleText(tx);
+      st.curConf=cf0>0?cf0:0;handleText(tx);st.curConf=0;
     }
   };
   rec.onend=function(){st.recRunning=false;if(st.rec===rec){st.rec=null;setTimeout(function(){try{if(st.web&&!st.rec&&!st.recRunning&&!st.speaking&&!st.webPaused&&!st.live&&!st.liveStarting&&!st.vsPause&&!document.hidden)webBegin()}catch(e){}},60)}};   /* phone ends listening every few seconds: reopen at once (no gap) */
@@ -5555,36 +5555,49 @@ function isFast(t){
   if(has(t,W.srch)&&pqf.words.length&&n<=8&&!has(t,W.add)&&!has(t,W.remove))return true;
   return false;
 }
+function nope(L,raw,wk){   /* "sunai nahi diya" sirf tab, aur 25 second mein ek baar - warna chup */
+  var now=Date.now();if(wk&&now-(st.lastNope||0)>25000){st.lastNope=now;speak(M(L,"nope"),L,raw)}else say_cap(raw,"(unclear - ignored)")}
+function noiseNote(){var n=Date.now(),a=st.nzEv||(st.nzEv=[]);a.push(n);while(a.length&&n-a[0]>20000)a.shift();if(a.length>=4)st.nzUntil=n+25000}
+function noisyNow(){return Date.now()<(st.nzUntil||0)}
 function handleText(raw){
   var L=UL(),t=norm(raw),now=Date.now();
   if(!t||JUNK.test(t))return;
   try{if(topLayer().id!=="searchPage")st.typing=false}catch(e){}
   var wk=findWake(t),rest=t;
   if(st.live){liveSendText(raw);return}
-  if(!wk&&!awake()&&!peekPending()){say_cap(raw,"(wake word nahi mila - ignore)");return}
-  if(wk){rest=stripWake(t,wk);st.awakeUntil=now+CFG.awakeMs;if(!rest){if(liveUsable()&&startLive("",function(){speak(M(L,"ready"),L,raw)}))return;speak(M(L,"ready"),L,raw);return}}
-  st.awakeUntil=now+CFG.awakeMs;
+  if(!wk&&!awake()&&!peekPending()){noiseNote();say_cap(raw,"(wake word nahi mila - ignore)");return}
+  if(wk){rest=stripWake(t,wk);st.awakeUntil=now+CFG.awakeMs;st.lastCmdAt=now;if(!rest){speak(M(L,"ready"),L,raw);return}}   /* "Hey GoMandii" akela: turant "ji boliye" - Live ka intezaar nahi */
+  /* bheed / doosre logon ki awaaz: wake word ke bina sirf saaf local command chalega; lambi baatein aur kam-bharose wali baatein chhod do */
+  if(!wk&&!peekPending()){
+    var nw=t.split(" ").length,cf=st.curConf||0,fastNW=false;try{fastNW=isFast(bridge(t))}catch(e){}
+    if(!fastNW){
+      if(noisyNow()&&now-(st.lastCmdAt||0)>12000){say_cap(raw,"(shor - ignore)");return}
+      if(nw>10||(cf>0&&cf<.6)){noiseNote();say_cap(raw,"(doosra awaaz? - ignore)");return}
+    }
+  }
+  st.awakeUntil=now+CFG.awakeMs;st.lastCmdAt=now;
   rest=bridge(rest);st.curWake=!!wk;
   if(st.live){liveSendText(raw);return}
+  var tried=false,done=false;
+  /* instant pehle: page/category/profile/cart jaise local command Live ya AI ka intezaar kiye bina turant */
+  if(isFast(rest)){tried=true;try{done=route(rest,raw,L)}catch(e){try{console.warn("gm-voice route",e)}catch(x){}done=false}if(done)return}
   if(liveUsable()){
     var rawKeep=raw;
     if(startLive(rest,function(){st.awakeUntil=Date.now()+CFG.awakeMs;handleText(rawKeep)}))return;
   }
-  var tried=false,done=false;
-  if(isFast(rest)||!aiAvail()){
+  if(!tried&&(isFast(rest)||!aiAvail())){
     tried=true;try{done=route(rest,raw,L)}catch(e){try{console.warn("gm-voice route",e)}catch(x){}done=false}
     if(done)return;
-    if(!aiAvail()){speak(M(L,"nope"),L,raw);return}
   }
+  if(!aiAvail()){nope(L,raw,wk);return}
   say_cap(raw,"🤔 …");st.busy=true;paint();
   askAI(raw,L).then(function(r){
     st.busy=false;paint();
     if(r&&r.obj){var res=false;try{res=runAI(r,L,raw)}catch(e){res=false}
-      if(res==="none"){if(wk)speak(M(L,"nope"),L,raw);else say_cap(raw,"");return}
+      if(res==="none"){if(wk)nope(L,raw,wk);else say_cap(raw,"");return}
       if(res)return}
     if(!tried){try{done=route(rest,raw,L)}catch(e){done=false}if(done)return}
-    if(!wk){say_cap(raw,"(unclear - ignored)");return}
-    speak(M(L,"nope"),L,raw);
+    nope(L,raw,wk);
   });
 }
 
@@ -5839,7 +5852,7 @@ function handleLive(m){
 function liveWatch(){
   if(!st.live)return;
   var now=Date.now();
-  if(document.hidden||now-LV.started>9*60000||(!LV.playing&&now-LV.lastAct>25000))endLive("idle");
+  if(document.hidden||now-LV.started>9*60000||(!LV.playing&&now-LV.lastAct>12000))endLive("idle");
 }
 function liveCleanup(){
   clearTimeout(LV.setupTimer);clearInterval(LV.timer);
