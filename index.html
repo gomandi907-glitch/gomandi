@@ -4289,14 +4289,14 @@ function speak(msg,lang,heard){
   if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
   try{
     speechSynthesis.cancel();
-    if(st.web&&st.rec){st.webPaused=true;try{st.rec.abort()}catch(e){}}
+    if(st.web&&st.rec&&!window.GMRec){st.webPaused=true;try{st.rec.abort()}catch(e){}}   /* APK: mic stays ON while the assistant talks (no on/off flicker); its own voice is ignored below */
     var eff=(lang!=="en"&&noVoice(lang))?"hl":lang;var u=new SpeechSynthesisUtterance(msg),code=eff==="bn"?"bn-IN":eff==="ur"?"ur-IN":(eff==="en"||eff==="hl")?"en-IN":"hi-IN";
     u.lang=code;u.rate=1.06;
     var pref=code.slice(0,2),v=null,i,j;
     for(i=0;i<voices.length;i++){if(String(voices[i].lang).replace("_","-").toLowerCase()===code.toLowerCase()){v=voices[i];break}}
     if(!v)for(j=0;j<voices.length;j++){if(String(voices[j].lang).toLowerCase().indexOf(pref)===0){v=voices[j];break}}
     if(v)u.voice=v;
-    var end=function(){st.speaking=false;st.webPaused=false;st.mutedUntil=Date.now()+(st.web?300:600);st.awakeUntil=Date.now()+CFG.awakeMs;paint()};
+    var end=function(){st.speaking=false;st.webPaused=false;st.sayEnd=Date.now();st.mutedUntil=Date.now()+(st.web?300:600);st.awakeUntil=Date.now()+CFG.awakeMs;paint()};
     u.onend=end;u.onerror=end;
     st.speaking=true;st.speakAt=Date.now();speechSynthesis.speak(u);paint();
     setTimeout(function(){if(st.speaking&&!speechSynthesis.speaking&&Date.now()-st.speakAt>900)end()},1200);
@@ -4450,6 +4450,15 @@ function recLang(){return{hi:"hi-IN",en:"en-IN",bn:"bn-IN",ur:"ur-PK"}[UL()]}
 function quickCmd(tx){ /* true only for a clear, local command (wake word or awake) - safe to act on without waiting */
   try{var t=norm(tx);if(!t||JUNK.test(t))return false;var wk=findWake(t),rest=wk?stripWake(t,wk):t;if(!wk&&!awake())return false;if(!rest)return false;return !!isFast(bridge(rest))}catch(e){return false}}
 function coreOf(s){var t=norm(s),w=findWake(t);return w?stripWake(t,w):t}
+function echoOf(tx){
+  try{
+    if(!st.lastSay||!st.sayEnd||Date.now()-st.sayEnd>6000)return false;
+    var w=norm(tx).split(" ").filter(Boolean),say=" "+norm(st.lastSay)+" ",f=0,i;
+    if(w.length<2)return false;
+    for(i=0;i<w.length;i++){if(say.indexOf(" "+w[i]+" ")>-1)f++}
+    return f/w.length>=.8;
+  }catch(e){return false}
+}
 function webBegin(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return false;
   var rec=new SR();st.rec=rec;rec.lang=recLang();rec.continuous=true;rec.interimResults=true;try{rec.maxAlternatives=3}catch(e){}
@@ -4483,6 +4492,7 @@ function webBegin(){
       if(tx===st.lastWeb&&Date.now()-st.lastWebAt<2500)continue;
       st.lastWeb=tx;st.lastWebAt=Date.now();
       if(st.speaking||Date.now()<st.mutedUntil)continue;     /* apni hi awaaz na sune */
+      if(window.GMRec&&echoOf(tx))continue;                  /* mic stayed on: drop what is just our own voice coming back */
       st.curConf=cf0>0?cf0:0;handleText(tx);st.curConf=0;
     }
   };
