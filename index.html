@@ -4127,6 +4127,7 @@ try{
 /* ================= SETTINGS (change here) ================= */
 var CFG={
   confirmCOD:true,      /* true = total bolkar "haan" ka wait; false = seedha COD order */
+  idleOffMs:90000,      /* itni der koi na bole na chhue to mic khud band (chhune par wapas) */
   awakeMs:45000,        /* "Hey GoMandii" ke baad itni der bina dobara bole sunta hai (har command ke baad badhta hai) */
   silenceMs:800,
   minSpeechMs:300,
@@ -4485,7 +4486,8 @@ function webBegin(){
       st.curConf=cf0>0?cf0:0;handleText(tx);st.curConf=0;
     }
   };
-  rec.onend=function(){st.recRunning=false;if(st.rec===rec){st.rec=null;setTimeout(function(){try{if(st.web&&!st.rec&&!st.recRunning&&!st.speaking&&!st.webPaused&&!st.live&&!st.liveStarting&&!st.vsPause&&!document.hidden)webBegin()}catch(e){}},60)}};   /* phone ends listening every few seconds: reopen at once (no gap) */
+  rec.onend=function(){st.recRunning=false;if(st.rec===rec){st.rec=null;var bq=st.begs||(st.begs=[]),bn=Date.now();while(bq.length&&bn-bq[0]>20000)bq.shift();bq.push(bn);   /* many restarts in a row = many beeps: slow down */
+    setTimeout(function(){try{if(st.web&&!st.rec&&!st.recRunning&&!st.speaking&&!st.webPaused&&!st.live&&!st.liveStarting&&!st.vsPause&&!st.idleOff&&!document.hidden)webBegin()}catch(e){}},bq.length>5&&!awake()?1800:60)}};   /* phone ends listening every few seconds: reopen at once (no gap) */
   rec.onerror=function(ev){
     var er=ev&&ev.error;
     if(er==="not-allowed"||er==="service-not-allowed"||er==="audio-capture"||er==="network"||er==="language-not-supported"){
@@ -4517,6 +4519,13 @@ function webKeepAlive(){      /* recognition khud band ho jaye (Chrome karta hai
   webBegin();
 }
 setInterval(webKeepAlive,350);
+/* idle auto-off: nobody spoke / touched for CFG.idleOffMs -> mic off (no more beeps). Touch the screen = mic on again. */
+setInterval(function(){try{
+  if(st.idleOff||st.live||st.liveStarting||st.speaking||st.vsPause||awake()||peekPending())return;
+  if(!st.web&&!st.on)return;
+  var ref=Math.max(st.lastCmdAt||0,st.lastTouch||0,st.bootAt||(st.bootAt=Date.now()));
+  if(Date.now()-ref>CFG.idleOffMs){st.idleOff=true;if(st.web)stopWeb();if(st.on)stop();paint()}
+}catch(e){}},3000);
 setInterval(function(){   /* mic atak jaye to khud chhudao (kabhi refresh na karna pade) */
   try{
     if(st.live||st.liveStarting||document.hidden||!st.web){st.recStuck=0;return}
@@ -4621,7 +4630,7 @@ function ordinal(t){var tk=t.split(" "),i;for(i=0;i<tk.length;i++){if(ORD[tk[i]]
 /* score how well query words match some title/category string */
 function scoreName(words,name){
   name=String(name||"").toLowerCase();if(!name||!words.length)return 0;
-  var tw=name.split(/[^a-z0-9ऀ-ॿঀ-৿]+/).filter(Boolean),tl=tw.map(latin),ts=tw.map(skel2),total=0,matched=0,k,m;
+  var tw=name.split(/[^a-z0-9ऀ-ॿঀ-৿]+/).filter(Boolean);tw=tw.concat(tw.map(function(w){return SYN[w]}).filter(Boolean));var tl=tw.map(latin),ts=tw.map(skel2),total=0,matched=0,k,m;
   var nameLat=tl.join(" ");
   for(k=0;k<words.length;k++){
     var q=latin(words[k]),qs=skel2(words[k]),best=0;
@@ -4642,10 +4651,34 @@ function findProduct(words){
   for(i=0;i<list.length;i++){sc=scoreName(words,list[i]&&list[i].title);if(sc>bs){bs=sc;best=list[i]}}
   return best?{p:best,score:bs}:null;
 }
+function bigr(w){var o={},i;w=" "+w+" ";for(i=0;i<w.length-1;i++)o[w.substr(i,2)]=1;return o}
+function dice(a,b){var x=bigr(a),y=bigr(b),k,c=0,nx=0,ny=0;for(k in x){nx++;if(y[k])c++}for(k in y)ny++;return nx+ny?2*c/(nx+ny):0}
+/* wrongly / partly spoken category name: "deri", "vegitable", "cold drinks" -> closest category (low score, so a real product match still wins) */
+function fuzzyCat(words,list){
+  var qw=words.map(function(w){return latin(w).replace(/[^a-z0-9]/g,"")}).filter(function(w){return w.length>=3}),best=null,bs=0,i,j,k,c,cw,tot,m,d,x;
+  if(!qw.length)return null;
+  for(i=0;i<list.length;i++){
+    c=list[i];cw=latin(String(c.name||"").toLowerCase()).split(/[^a-z0-9]+/).filter(function(w){return w.length>=3});if(!cw.length)continue;
+    tot=0;
+    for(k=0;k<qw.length;k++){
+      m=0;
+      for(j=0;j<cw.length;j++){
+        d=dice(qw[k],cw[j]);x=skel2(qw[k]);
+        if(x.length>=2&&x===skel2(cw[j])&&qw[k].charAt(0)===cw[j].charAt(0))d=Math.max(d,.8);          /* deri = dairy */
+        if(qw[k].length>=4&&cw[j].indexOf(qw[k].slice(0,4))===0)d=Math.max(d,.75);                      /* vegit = vegetables */
+        if(d>m)m=d;
+      }
+      tot+=m;
+    }
+    d=tot/qw.length;if(d>bs){bs=d;best=c}
+  }
+  return best&&bs>=.6?{c:best,score:bs>=.75?3.2:1.5}:null;
+}
 function findCategory(words){
   var list=categoryList(),best=null,bs=0,i,sc;
   for(i=0;i<list.length;i++){sc=scoreName(words,list[i].name);if(sc>bs){bs=sc;best=list[i]}}
-  return best?{c:best,score:bs}:null;
+  if(!best)return fuzzyCat(words,list);
+  return{c:best,score:bs<3?Math.max(bs,3.2):bs};   /* sloppy-sounding category match beats a sloppy product match ("deri" = Dairy, not "Desi") */
 }
 function shortTitle(p){return String((p&&p.title)||"").replace(/\(.*?\)/g,"").replace(/\s+/g," ").trim().slice(0,42)}
 
@@ -5428,8 +5461,10 @@ function cartProductFor(qw){   /* cart ke andar se product: naam match, warna ek
 }
 function stepProduct(o,els,first){
   var q=String(o.query||"").trim(),qw=q?parseQ(norm(q)).words:[],n=Number(o.n);
-  if(n>=1){var cards=(first&&els&&els.cards&&els.cards[n-1]&&els.cards[n-1].isConnected)?els.cards:cardEls(),el=cards[n-1];if(el){var p=prodById(idOfCard(el));if(p)return p}}
-  if(qw.length){var f=findProduct(qw);if(f)return f.p}
+  /* NAME ALWAYS WINS: "tomato" must never become the first card on screen (that added Pepsi). Name given but not found = fail, never guess. */
+  if(qw.length){var f=findProduct(qw);if(f&&f.score>=2)return f.p}
+  if(n>=1){var cards=(first&&els&&els.cards&&els.cards[n-1]&&els.cards[n-1].isConnected)?els.cards:cardEls(),el=cards[n-1];if(el){var p=prodById(idOfCard(el));if(p&&(!qw.length||scoreName(qw,p.title||"")>0))return p}}
+  if(qw.length){var f2=findProduct(qw);return f2?f2.p:null}
   return contextProduct();
 }
 function tokens_(x){return String(x||"").toLowerCase().replace(/[^a-z0-9\u0900-\u097f\u0980-\u09ff\u0600-\u06ff ]/g," ").split(/\s+/).filter(function(w){return w.length>1&&w!=="and"})}
@@ -5920,6 +5955,7 @@ function openLangModal(){
 
 /* ---------- lifecycle: home page aate hi khud chalu, koi button nahi ---------- */
 function unlock(){
+  st.lastTouch=Date.now();if(st.idleOff){st.idleOff=false;st.nextTry=0;setTimeout(function(){try{tick()}catch(e){}},60)}   /* mic was auto-off after idle: any touch turns it back on */
   try{if(!st.tapped){st.tapped=true;st.nextTry=0;st.tries=0}}catch(e){}   /* APK: mic permission tab maangte hain jab user ne pehli baar screen chhua */
   try{if(st.ctx&&st.ctx.state==="suspended")st.ctx.resume()}catch(e){}
   try{if(window.speechSynthesis&&!st.unlocked){st.unlocked=true;var u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}
@@ -5937,6 +5973,7 @@ function tick(){
   if(st.speaking&&Date.now()-st.speakAt>14000){st.speaking=false;st.webPaused=false}
   var phone=KEYS.engine!=="whisper"&&webSupported()&&Date.now()>st.webBlockedUntil;
   if(st.web&&st.webBackup&&Date.now()>st.webUntil)stopWeb();            /* Groq limit wapas check */
+  if(st.idleOff){paint();return}
   if(phone&&!st.disabled&&!document.hidden){
     if(!st.web)startWeb(false);
   }else if(st.web&&!st.webBackup&&!phone)stopWeb();
