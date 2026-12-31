@@ -5990,11 +5990,11 @@ function homeReady(){
   }catch(e){return false}
 }
 var WELCOME={
- en:"Welcome to GoMandii! What would you like to buy today? Please tell me.",
- hi:"गोमंडी में आपका स्वागत है। आज आप क्या खरीदना चाहेंगे? बताइए।",
- hl:"GoMandii mein aapka swagat hai. Aaj aap kya kharidna chahte hain? Bataiye.",
- bn:"গোমান্ডিতে আপনাকে স্বাগতম। আজ আপনি কী কিনতে চান? বলুন।",
- ur:"گومنڈی میں خوش آمدید۔ آج آپ کیا خریدنا چاہتے ہیں؟ بتائیے۔"
+ en:"Welcome to GoMandii! What would you like?",
+ hi:"गोमंडी में आपका स्वागत है। बताइए, क्या चाहिए?",
+ hl:"GoMandii mein aapka swagat hai. Bataiye, kya chahiye?",
+ bn:"গোমান্ডিতে স্বাগতম। বলুন, কী চাই?",
+ ur:"گومنڈی میں خوش آمدید۔ بتائیے، کیا چاہیے؟"
 };
 function greet(){   /* once per app start, when the home screen is ready: voice stays on after this, no touch needed */
   var L=UL(),k=(L!=="en"&&noVoice(L))?"hl":L;
@@ -6003,6 +6003,8 @@ function greet(){   /* once per app start, when the home screen is ready: voice 
 }
 function tick(){
   cfgInit();
+  /* WELCOME AT ONCE: spoken as soon as the app page is alive (over the splash/loading animation) - no mic involved yet */
+  if(!st.greeted&&KEYS.enabled&&!document.hidden&&!vcOff()){st.greeted=true;try{greet()}catch(e){}}
   var vis_=visibleApp();
   if(vis_)ui();
   if(!vis_||!KEYS.enabled){if(st.on)stop();if(st.web)stopWeb();return}
@@ -6016,10 +6018,9 @@ function tick(){
   if(st.idleOff){paint();return}
   /* START ONLY WHEN THE HOME SCREEN IS REALLY THERE: nothing (mic, beep, speech engines) runs while the app is still loading */
   if(!st.homeOk){
-    if(homeReady()){if(!st.homeAt)st.homeAt=Date.now();if(Date.now()-st.homeAt>1200)st.homeOk=true}else st.homeAt=0;
+    if(homeReady()){if(!st.homeAt)st.homeAt=Date.now();if(Date.now()-st.homeAt>300)st.homeOk=true}else st.homeAt=0;
     if(!st.homeOk){paint();return}
   }
-  if(!st.greeted){st.greeted=true;try{greet()}catch(e){}}
   if(phone&&!st.disabled&&!document.hidden){
     if(!st.web)startWeb(false);
   }else if(st.web&&!st.webBackup&&!phone)stopWeb();
