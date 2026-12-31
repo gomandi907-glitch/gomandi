@@ -5924,7 +5924,7 @@ function endLive(why){
   if(was){st.awakeUntil=0;st.nextTry=0;say_cap("","(live band: "+why+")")}
   paint();
 }
-function liveUsable(){return !vcOff()&&!st.vsPause&&KEYS.engine==="live"&&!st.live&&!st.liveStarting&&Date.now()>=st.liveBlockedUntil&&!!(window.WebSocket)&&usable("gemini").length>0}
+function liveUsable(){return !window.GMRec&&!vcOff()&&!st.vsPause&&KEYS.engine==="live"&&!st.live&&!st.liveStarting&&Date.now()>=st.liveBlockedUntil&&!!(window.WebSocket)&&usable("gemini").length>0}
 function startLive(initial,onFail){
   if(!liveUsable())return false;
   var keys=usable("gemini");st.liveStarting=true;stopWeb();if(st.on)stop();
@@ -6003,8 +6003,10 @@ function greet(){   /* once per app start, when the home screen is ready: voice 
 }
 function tick(){
   cfgInit();
-  /* WELCOME AT ONCE: spoken as soon as the app page is alive (over the splash/loading animation) - no mic involved yet */
-  if(!st.greeted&&KEYS.enabled&&!document.hidden&&!vcOff()){st.greeted=true;try{greet()}catch(e){}}
+  /* WELCOME: spoken as soon as the splash animation is over - no mic involved yet */
+  if(!st.t0)st.t0=Date.now();
+  /* wait until the splash animation has finished (smooth animation), but never longer than 5 s */
+  if(!st.greeted&&KEYS.enabled&&!document.hidden&&!vcOff()&&(!document.getElementById("gmSplash")||Date.now()-st.t0>5000)){st.greeted=true;try{greet()}catch(e){}}
   var vis_=visibleApp();
   if(vis_)ui();
   if(!vis_||!KEYS.enabled){if(st.on)stop();if(st.web)stopWeb();return}
