@@ -4286,6 +4286,16 @@ function speak(msg,lang,heard){
   if(st.hush){st.hushMsg=msg;return}
   st.lastSay=msg;say_cap(heard,msg);
   st.awakeUntil=Date.now()+CFG.awakeMs+4000;
+  /* older APK (has the mic bridge but not the new voice bridge): talk through the phone's own TTS - works without any screen touch */
+  if(window.GMRec&&typeof window.GMTts==="undefined"&&window.AppInventor&&typeof AppInventor.setWebViewString==="function"){
+    try{
+      st.speaking=true;st.speakAt=Date.now();
+      var fin=function(){if(!st.speaking)return;st.speaking=false;st.webPaused=false;st.sayEnd=Date.now();st.mutedUntil=Date.now()+600;st.awakeUntil=Date.now()+CFG.awakeMs;paint()};
+      window.__gmTtsDone=fin;
+      AppInventor.setWebViewString("GM_TTS:"+msg);
+      setTimeout(fin,Math.min(14000,2000+msg.length*95));paint();return;
+    }catch(e){st.speaking=false}
+  }
   if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
   try{
     speechSynthesis.cancel();
