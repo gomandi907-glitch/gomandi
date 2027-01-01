@@ -2671,7 +2671,7 @@ function speak(t){if(!hasTTS||muted||!t)return;try{
   speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(s),dev=/[ऀ-ॿ]/.test(s);u.lang=dev?"hi-IN":"en-IN";u.pitch=1;u.rate=.97;u.volume=1;
   var vs=speechSynthesis.getVoices()||[],pick=null,i;for(i=0;i<vs.length&&!pick;i++){if(vs[i].lang&&vs[i].lang.replace("_","-").toLowerCase()===u.lang.toLowerCase())pick=vs[i]}
   if(!pick)for(i=0;i<vs.length&&!pick;i++){if(/^(en-IN|hi-IN)/i.test((vs[i].lang||"").replace("_","-")))pick=vs[i]}
-  if(pick)u.voice=pick;speechSynthesis.speak(u)}catch(e){}}
+  if(pick)u.voice=pick;try{if(window.gmTTSApply)window.gmTTSApply(u,u.lang)}catch(e){}speechSynthesis.speak(u)}catch(e){}}
 
 /* ---------- knowledge base ---------- */
 var DEV="GoMandii was built by two brothers, Sonu Thakur and Shivam Thakur. 🙏";
@@ -4281,6 +4281,37 @@ function visibleApp(){
 var voices=[];
 function loadVoices(){try{voices=window.speechSynthesis?speechSynthesis.getVoices():[]}catch(e){}}
 loadVoices();try{if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
+/* ---- TTS style: admin panel (Voice Control -> Awaaz style) decides gender / speed / pitch / volume. One voice is picked once and kept (no more male/female or pitch jumps). ---- */
+var TT={gender:"female",rate:1.06,pitch:1,volume:1,name:"",lock:true},ttPick={};
+function ttNum(v,d,lo,hi){v=parseFloat(v);return isFinite(v)?Math.max(lo,Math.min(hi,v)):d}
+function ttsNorm(t){t=t||{};var g=t.gender;if(g!=="male"&&g!=="default")g="female";return{gender:g,rate:ttNum(t.rate,1.06,.5,2),pitch:ttNum(t.pitch,1,.5,2),volume:ttNum(t.volume,1,0,1),name:String(t.name||"").trim().toLowerCase().slice(0,60),lock:t.lock!==false}}
+var TT_F=/female|woman|girl|heera|hemlata|kalpana|swara|neerja|priya|aditi|raveena|lekha|ananya|kajal|zira|samantha|tessa|fiona|shruti|pallavi|sapna|sunita|veena|isha/i,TT_M=/(^|[^a-z])male|(^|[^a-z])man([^a-z]|$)|ravi|hemant|prabhat|madhur|kabir|rishi|arjun|aarav|david|mark|james|guy/i;
+function ttGender(v){var s=String(v.name||"")+" "+String(v.voiceURI||"");return TT_F.test(s)?"f":TT_M.test(s)?"m":""}
+function ttLang(v){return String(v.lang||"").replace("_","-").toLowerCase()}
+function ttsVoice(code){
+  var vs=voices;if(!vs||!vs.length)return null;
+  var cl=code.toLowerCase(),pf=cl.slice(0,2),sig=TT.gender+"|"+TT.name,i,c,pk=ttPick[cl];
+  if(TT.lock&&pk&&pk.sig===sig){for(i=0;i<vs.length;i++){if(vs[i].voiceURI===pk.u&&vs[i].name===pk.n)return vs[i]}}
+  var ex=[],pr=[];
+  for(i=0;i<vs.length;i++){c=ttLang(vs[i]);if(c===cl)ex.push(vs[i]);else if(c.indexOf(pf)===0)pr.push(vs[i])}
+  var list=ex.length?ex:pr;if(!list.length)return null;
+  var pick=null;
+  if(TT.name){for(i=0;i<list.length&&!pick;i++){if((String(list[i].name)+" "+String(list[i].voiceURI)).toLowerCase().indexOf(TT.name)>-1)pick=list[i]}
+    for(i=0;i<vs.length&&!pick;i++){if((String(vs[i].name)+" "+String(vs[i].voiceURI)).toLowerCase().indexOf(TT.name)>-1)pick=vs[i]}}
+  if(!pick){
+    var want=TT.gender==="female"?"f":TT.gender==="male"?"m":"",L=list.slice();
+    L.sort(function(a,b){var la=a.localService?0:1,lb=b.localService?0:1;if(la!==lb)return la-lb;var na=String(a.voiceURI||a.name),nb=String(b.voiceURI||b.name);return na<nb?-1:na>nb?1:0});
+    if(want){var g=L.filter(function(v){return ttGender(v)===want});if(!g.length)g=L.filter(function(v){return ttGender(v)===""});if(g.length)L=g}
+    pick=L[0];
+  }
+  if(pick&&TT.lock)ttPick[cl]={sig:sig,u:pick.voiceURI,n:pick.name};
+  return pick;
+}
+function ttsApply(u,code){
+  try{var v=ttsVoice(code);if(v)u.voice=v}catch(e){}
+  try{u.rate=TT.rate;u.pitch=TT.pitch;u.volume=TT.volume}catch(e){}
+}
+window.gmTTSApply=function(u,code){ttsApply(u,code||u.lang||"hi-IN")};
 function speak(msg,lang,heard){
   if(!msg){if(heard)say_cap(heard,"");return}
   if(st.hush){st.hushMsg=msg;return}
@@ -4306,6 +4337,7 @@ function speak(msg,lang,heard){
     for(i=0;i<voices.length;i++){if(String(voices[i].lang).replace("_","-").toLowerCase()===code.toLowerCase()){v=voices[i];break}}
     if(!v)for(j=0;j<voices.length;j++){if(String(voices[j].lang).toLowerCase().indexOf(pref)===0){v=voices[j];break}}
     if(v)u.voice=v;
+    ttsApply(u,code);   /* admin: locked voice + exact speed / pitch / volume */
     var end=function(){st.speaking=false;st.webPaused=false;st.sayEnd=Date.now();st.mutedUntil=Date.now()+(st.web?300:600);st.awakeUntil=Date.now()+CFG.awakeMs;paint()};
     u.onend=end;u.onerror=end;
     st.speaking=true;st.speakAt=Date.now();speechSynthesis.speak(u);paint();
@@ -4383,6 +4415,7 @@ function applyCfg(o){
   if(KEYS.prov.gemini.model)KEYS.model=KEYS.prov.gemini.model;
   KEYS.strategy=(o&&(o.strategy==="equal"||o.strategy==="order"))?o.strategy:"auto";
   KEYS.mode=(o&&o.mode==="local")?"local":"auto";
+  try{TT=ttsNorm(o&&o.tts)}catch(e){}
 }
 try{var c0=LS.get("gm_voice_ai");applyCfg(c0?JSON.parse(c0):null)}catch(e){applyCfg(null)}
 var KB="";
@@ -5924,7 +5957,7 @@ function endLive(why){
   if(was){st.awakeUntil=0;st.nextTry=0;say_cap("","(live band: "+why+")")}
   paint();
 }
-function liveUsable(){return !window.GMRec&&!vcOff()&&!st.vsPause&&KEYS.engine==="live"&&!st.live&&!st.liveStarting&&Date.now()>=st.liveBlockedUntil&&!!(window.WebSocket)&&usable("gemini").length>0}
+function liveUsable(){return !vcOff()&&!st.vsPause&&KEYS.engine==="live"&&!st.live&&!st.liveStarting&&Date.now()>=st.liveBlockedUntil&&!!(window.WebSocket)&&usable("gemini").length>0}
 function startLive(initial,onFail){
   if(!liveUsable())return false;
   var keys=usable("gemini");st.liveStarting=true;stopWeb();if(st.on)stop();
@@ -6003,10 +6036,8 @@ function greet(){   /* once per app start, when the home screen is ready: voice 
 }
 function tick(){
   cfgInit();
-  /* WELCOME: spoken as soon as the splash animation is over - no mic involved yet */
-  if(!st.t0)st.t0=Date.now();
-  /* wait until the splash animation has finished (smooth animation), but never longer than 5 s */
-  if(!st.greeted&&KEYS.enabled&&!document.hidden&&!vcOff()&&(!document.getElementById("gmSplash")||Date.now()-st.t0>5000)){st.greeted=true;try{greet()}catch(e){}}
+  /* WELCOME AT ONCE: spoken as soon as the app page is alive (over the splash/loading animation) - no mic involved yet */
+  if(!st.greeted&&KEYS.enabled&&!document.hidden&&!vcOff()){st.greeted=true;try{greet()}catch(e){}}
   var vis_=visibleApp();
   if(vis_)ui();
   if(!vis_||!KEYS.enabled){if(st.on)stop();if(st.web)stopWeb();return}
